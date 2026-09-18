@@ -1,0 +1,45 @@
+{
+  "name": "toon",
+  "productName": "Toon",
+  "version": "1.0.0",
+  "description": "Cute animated desktop pets that walk, sit, sleep and get thrown around your screens. Runs on Windows, macOS and Linux.",
+  "main": "src/index.js",
+  "private": true,
+  "scripts": {
+    "start": "electron-forge start",
+    "assets": "node tools/generate-assets.js",
+    "prompt": "node tools/make-prompt.js",
+    "pack": "node tools/make-pack.js",
+    "test": "node --test \"tests/unit/*.test.js\"",
+    "package": "electron-forge package",
+    "make": "electron-forge make",
+    "publish": "electron-forge publish",
+    "lint": "echo \"No linting configured\""
+  },
+  "keywords": [
+    "desktop-pet",
+    "shimeji",
+    "electron",
+    "sprite-sheet",
+    "overlay"
+  ],
+  "author": {
+    "name": "nagipragalathan",
+    "email": "nagipragalathan@gmail.com"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "electron-squirrel-startup": "^1.0.1"
+  },
+  "devDependencies": {
+    "@electron-forge/cli": "^7.11.2",
+    "@electron-forge/maker-deb": "^7.11.2",
+    "@electron-forge/maker-rpm": "^7.11.2",
+    "@electron-forge/maker-squirrel": "^7.11.2",
+    "@electron-forge/maker-zip": "^7.11.2",
+    "@electron-forge/plugin-auto-unpack-natives": "^7.11.2",
+    "@electron-forge/plugin-fuses": "^7.11.2",
+    "@electron/fuses": "^1.8.0",
+    "electron": "44.4.2"
+  }
+}

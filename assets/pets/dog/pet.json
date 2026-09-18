@@ -1,0 +1,87 @@
+{
+  "id": "dog",
+  "name": "Dog",
+  "author": "Toon placeholder art",
+  "sheet": "sprite.png",
+  "frame": {
+    "width": 128,
+    "height": 128
+  },
+  "grid": {
+    "columns": 8,
+    "rows": 10
+  },
+  "scale": 1,
+  "movement": "ground",
+  "anchor": {
+    "x": 0.5,
+    "y": 0.92
+  },
+  "hitbox": {
+    "width": 0.62,
+    "height": 0.68
+  },
+  "pixelArt": false,
+  "animations": {
+    "idle": {
+      "row": 0,
+      "frames": 4,
+      "fps": 6,
+      "loop": true
+    },
+    "walk": {
+      "row": 1,
+      "frames": 8,
+      "fps": 10,
+      "loop": true
+    },
+    "run": {
+      "row": 2,
+      "frames": 6,
+      "fps": 14,
+      "loop": true
+    },
+    "sit": {
+      "row": 3,
+      "frames": 4,
+      "fps": 5,
+      "loop": true
+    },
+    "sleep": {
+      "row": 4,
+      "frames": 4,
+      "fps": 3,
+      "loop": true
+    },
+    "grabbed": {
+      "row": 5,
+      "frames": 2,
+      "fps": 6,
+      "loop": true
+    },
+    "fall": {
+      "row": 6,
+      "frames": 2,
+      "fps": 8,
+      "loop": true
+    },
+    "greet": {
+      "row": 7,
+      "frames": 6,
+      "fps": 10,
+      "loop": false
+    },
+    "dance": {
+      "row": 8,
+      "frames": 8,
+      "fps": 12,
+      "loop": true
+    },
+    "hurt": {
+      "row": 9,
+      "frames": 4,
+      "fps": 12,
+      "loop": true
+    }
+  }
+}

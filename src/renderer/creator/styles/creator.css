@@ -1,0 +1,445 @@
+/*
+ * The "make a pet" window. Four numbered steps down one column: describe,
+ * copy the prompt, drop the picture, name it. The window is a normal one -
+ * not the transparent overlay - so it can look like an ordinary dialog.
+ */
+:root {
+  --bg: #14100e;
+  --panel: #1f1917;
+  --panel-2: #2a2220;
+  --line: #3a2f2b;
+  --text: #f5ece4;
+  --muted: #b6a79d;
+  --accent: #f49e4c;
+  --accent-dark: #d27f2f;
+  --accent-ink: #2a1a0e;
+  --danger: #f08a7a;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* `display: grid` on a section would otherwise beat the hidden attribute. */
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+header {
+  padding: 20px 28px 15px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg, #241c19, #14100e);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+header h1 {
+  margin: 0 0 3px;
+  font-size: 21px;
+}
+
+header p,
+p {
+  margin: 0;
+  color: var(--muted);
+}
+
+/*
+ * Two columns when there is room - describe on the left, build on the right -
+ * and one column when there is not. The window can be resized to anything, so
+ * the layout follows the width rather than a fixed page size.
+ */
+main {
+  display: grid;
+  grid-template-columns: minmax(380px, 1fr) minmax(420px, 1fr);
+  gap: 16px;
+  align-items: start;
+  padding: 18px 28px 44px;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+@media (max-width: 1020px) {
+  main {
+    grid-template-columns: 1fr;
+    padding: 16px 18px 36px;
+  }
+}
+
+.column {
+  min-width: 0;
+}
+
+section {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+
+h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  font-size: 15px;
+}
+
+.step {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+label {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0 0 5px;
+}
+
+input[type="text"],
+input[type="number"],
+select,
+textarea {
+  width: 100%;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 9px 11px;
+  font: inherit;
+}
+
+textarea {
+  resize: vertical;
+}
+
+textarea#subject {
+  height: 66px;
+  margin-bottom: 14px;
+}
+
+textarea#prompt {
+  height: clamp(220px, 38vh, 420px);
+  font: 12px/1.5 ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+
+input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+  padding: 0;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 560px) {
+  .grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+button {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 0;
+  border-radius: 8px;
+  padding: 9px 16px;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--accent-dark);
+}
+
+button.secondary {
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--line);
+  font-weight: 500;
+}
+
+button.secondary:hover {
+  background: var(--line);
+}
+
+button.small {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.kinds {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.kinds button {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  color: var(--text);
+  font-weight: 500;
+  font-size: 12px;
+  padding: 10px 6px;
+}
+
+.kinds button.selected {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 650;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.check input {
+  accent-color: var(--accent);
+}
+
+.drop {
+  border: 2px dashed var(--line);
+  border-radius: 12px;
+  padding: 28px;
+  text-align: center;
+  color: var(--muted);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.drop.small {
+  padding: 16px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+/* The reference picture, once one has been chosen. */
+.reference {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-top: 10px;
+}
+
+.reference img {
+  width: 84px;
+  height: 84px;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+
+.reference .hint {
+  margin: 6px 0 8px;
+}
+
+.drop.over {
+  border-color: var(--accent);
+  background: rgba(244, 158, 76, 0.08);
+}
+
+.preview-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, 190px);
+  gap: 16px;
+  margin-top: 14px;
+  align-items: start;
+}
+
+@media (max-width: 560px) {
+  .preview-wrap {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sheet-side {
+  min-width: 0;
+}
+
+/*
+ * The frame-line controls sit directly above the picture they draw on, so it
+ * is obvious what they belong to.
+ */
+.lines-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+  margin-bottom: 9px;
+  padding: 8px 11px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.lines-bar .check {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.lines-bar .colour,
+.lines-bar .thickness {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted);
+}
+
+.lines-bar .thickness {
+  flex: 1 1 110px;
+  min-width: 100px;
+}
+
+.lines-bar input[type="range"] {
+  flex: 1;
+}
+
+input[type="color"] {
+  width: 36px;
+  height: 26px;
+  padding: 2px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+/* Two columns of sliders, each with its current value beside its name. */
+.sliders {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 18px;
+}
+
+@media (max-width: 560px) {
+  .sliders {
+    grid-template-columns: 1fr;
+  }
+}
+
+.slider label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 2px;
+}
+
+.slider label b {
+  color: var(--text);
+  font-weight: 650;
+}
+
+#sheet {
+  width: 100%;
+  height: auto;
+  max-height: 60vh;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: crosshair;
+}
+
+.preview-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#playhead {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+/* Checkerboard makes leftover background pixels obvious. */
+.checker {
+  background-image: linear-gradient(45deg, #2a2220 25%, transparent 25%),
+    linear-gradient(-45deg, #2a2220 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #2a2220 75%),
+    linear-gradient(-45deg, transparent 75%, #2a2220 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+details {
+  margin-top: 14px;
+}
+
+summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+
+.status {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--accent);
+  min-height: 18px;
+}
+
+.status.error {
+  color: var(--danger);
+}
+
+.pill {
+  display: inline-block;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 11px;
+  color: var(--muted);
+}
+
+.hint {
+  font-size: 12px;
+  color: var(--muted);
+}

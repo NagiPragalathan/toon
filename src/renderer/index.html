@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!--
+      The overlay only ever runs its own modules and draws its own sprites,
+      so everything else is denied. pet: is listed for the sprite sheets.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' pet:; connect-src 'self' pet:;"
+    />
+    <title>Toon overlay</title>
+    <link rel="stylesheet" href="./styles/overlay.css" />
+  </head>
+  <body>
+    <!-- One canvas per monitor; every pet on that monitor is drawn here. -->
+    <canvas id="stage"></canvas>
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' pet:;"
+    />
+    <title>Toon control panel</title>
+    <link rel="stylesheet" href="./styles/panel.css" />
+  </head>
+  <body>
+    <!--
+      Collapsed, the window shrinks to just this handle and the arrow flips
+      round; expanded, the card below it is shown. Both live in one window so
+      the arrow never moves out from under the cursor.
+    -->
+    <button id="handle" class="handle" type="button" title="Open the Toon panel">
+      <span class="handle-paw" aria-hidden="true"></span>
+      <span class="handle-arrow" id="handleArrow">&#10094;</span>
+    </button>
+
+    <div class="card" id="card">
+      <header class="card-head">
+        <span class="brand"><span class="brand-dot"></span> Toon</span>
+        <span class="head-buttons">
+          <button id="collapse" class="icon-button" type="button" title="Collapse to the corner">
+            <span id="collapseArrow">&#10095;</span>
+          </button>
+          <button id="close" class="icon-button" type="button" title="Hide the panel">&#10005;</button>
+        </span>
+      </header>
+
+      <div class="scroll">
+      <section class="group">
+        <h2>Your cursor</h2>
+        <div class="tools" id="tools">
+          <button data-tool="hand" type="button"><span>&#9995;</span>Hand</button>
+          <button data-tool="slap" type="button"><span>&#128080;</span>Slap</button>
+          <button data-tool="hammer" type="button"><span>&#128296;</span>Hammer</button>
+        </div>
+        <p class="hint" id="toolHint"></p>
+      </section>
+
+      <section class="group">
+        <h2>Make them</h2>
+        <div class="actions" id="actions">
+          <button data-command="dance" type="button"><span>&#127925;</span>Dance</button>
+          <button data-command="greet" type="button"><span>&#128075;</span>Wave</button>
+          <button data-command="sit" type="button"><span>&#128062;</span>Sit</button>
+          <button data-command="sleep" type="button"><span>&#128164;</span>Sleep</button>
+        </div>
+        <p class="hint">Applies to every pet on screen. Right-click a pet for just that one.</p>
+      </section>
+
+      <section class="group">
+        <h2>Add or remove</h2>
+        <div id="packs" class="packs"></div>
+      </section>
+
+      <section class="group">
+        <h2>On screen <span class="count" id="petCount"></span></h2>
+        <p class="hint" style="margin: 0 0 8px">Pick who the buttons above act on.</p>
+        <div id="live" class="live"></div>
+        <button id="removeAll" class="wide" type="button">Send them all away</button>
+      </section>
+
+      <section class="group">
+        <h2>Fight</h2>
+        <div class="fight">
+          <select id="fighterA"></select>
+          <span class="vs">vs</span>
+          <select id="fighterB"></select>
+        </div>
+        <button id="startFight" class="wide" type="button">Start the fight</button>
+        <p class="hint" id="fightHint"></p>
+      </section>
+
+      <section class="group">
+        <h2>Settings</h2>
+        <label class="slider">
+          <span>Size <b id="scaleValue"></b></span>
+          <input id="scale" type="range" min="0.4" max="2" step="0.05" />
+        </label>
+        <label class="slider">
+          <span>Energy <b id="speedValue"></b></span>
+          <input id="speed" type="range" min="0.3" max="2.5" step="0.05" />
+        </label>
+        <label class="check"><input id="paused" type="checkbox" /> <span>Pause everything</span></label>
+        <label class="check"><input id="throwEnabled" type="checkbox" /> <span>Can be thrown</span></label>
+        <label class="check"><input id="crossDisplays" type="checkbox" /> <span>Walk between monitors</span></label>
+      </section>
+      </div>
+
+      <footer class="card-foot">
+        <button id="studio" type="button">Make a pet</button>
+        <button id="folder" class="ghost" type="button">Pets folder</button>
+      </footer>
+    </div>
+
+    <script type="module" src="./js/panel.js"></script>
+  </body>
+</html>

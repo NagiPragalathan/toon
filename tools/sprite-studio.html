@@ -1,0 +1,1203 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Toon Sprite Studio</title>
+    <!--
+      A dependency-free companion tool, opened in the browser from the tray
+      menu or the control panel. It does three jobs:
+
+        1. writes the AI prompt for whatever character you describe
+        2. cleans up what the model returns (flat background -> transparency)
+        3. previews the result and exports sprite.png + pet.json
+
+      Everything happens locally in the page; no image ever leaves the machine.
+      The prompt itself comes from lib/prompt-data.js, which the command-line
+      tools share, so the two can never drift apart.
+    -->
+    <script src="lib/prompt-data.js"></script>
+    <style>
+      :root {
+        --bg: #14100e;
+        --panel: #1f1917;
+        --panel-2: #2a2220;
+        --line: #3a2f2b;
+        --text: #f5ece4;
+        --muted: #b6a79d;
+        --accent: #f49e4c;
+        --accent-dark: #d27f2f;
+        --accent-ink: #2a1a0e;
+        color-scheme: dark;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+
+      header {
+        padding: 26px 32px 18px;
+        border-bottom: 1px solid var(--line);
+        background: linear-gradient(180deg, #241c19, #14100e);
+      }
+
+      header h1 {
+        margin: 0 0 4px;
+        font-size: 24px;
+      }
+
+      header p {
+        margin: 0;
+        color: var(--muted);
+      }
+
+      main {
+        display: grid;
+        grid-template-columns: minmax(380px, 1fr) minmax(420px, 1fr);
+        gap: 20px;
+        padding: 20px 32px 56px;
+        align-items: start;
+      }
+
+      @media (max-width: 1000px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      section {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 18px 20px;
+        margin-bottom: 20px;
+      }
+
+      h2 {
+        margin: 0 0 14px;
+        font-size: 13px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+
+      p,
+      li {
+        color: var(--muted);
+      }
+
+      code {
+        background: var(--panel-2);
+        padding: 1px 5px;
+        border-radius: 4px;
+        color: var(--text);
+      }
+
+      label {
+        display: block;
+        font-size: 12px;
+        letter-spacing: 0.02em;
+        color: var(--muted);
+        margin: 0 0 5px;
+      }
+
+      input[type="text"],
+      input[type="number"],
+      select,
+      textarea {
+        width: 100%;
+        background: var(--panel-2);
+        border: 1px solid var(--line);
+        color: var(--text);
+        border-radius: 8px;
+        padding: 9px 11px;
+        font: inherit;
+      }
+
+      textarea {
+        resize: vertical;
+      }
+
+      textarea#subject {
+        height: 78px;
+      }
+
+      textarea#prompt {
+        height: 300px;
+        font: 12px/1.5 ui-monospace, "Cascadia Code", Consolas, monospace;
+      }
+
+      .field {
+        margin-bottom: 14px;
+      }
+
+      .grid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+
+      .row {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+        margin-top: 12px;
+      }
+
+      button {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border: 0;
+        border-radius: 8px;
+        padding: 9px 16px;
+        font: inherit;
+        font-weight: 650;
+        cursor: pointer;
+      }
+
+      button:hover {
+        background: var(--accent-dark);
+      }
+
+      button.secondary {
+        background: var(--panel-2);
+        color: var(--text);
+        border: 1px solid var(--line);
+        font-weight: 500;
+      }
+
+      button.secondary:hover {
+        background: var(--line);
+      }
+
+      button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      button.small {
+        padding: 5px 10px;
+        font-size: 12px;
+      }
+
+      .kinds {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+      }
+
+      .kinds button {
+        background: var(--panel-2);
+        border: 1px solid var(--line);
+        color: var(--text);
+        font-weight: 500;
+        font-size: 12px;
+        padding: 9px 4px;
+      }
+
+      .kinds button.selected {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-ink);
+        font-weight: 650;
+      }
+
+      .check {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        color: var(--muted);
+        cursor: pointer;
+        margin: 0;
+      }
+
+      .check input {
+        accent-color: var(--accent);
+      }
+
+      .drop {
+        border: 2px dashed var(--line);
+        border-radius: 12px;
+        padding: 22px;
+        text-align: center;
+        color: var(--muted);
+        cursor: pointer;
+        transition: border-color 0.15s, background 0.15s;
+      }
+
+      .drop.over {
+        border-color: var(--accent);
+        background: rgba(244, 158, 76, 0.08);
+      }
+
+      .drop.small {
+        padding: 14px;
+        font-size: 13px;
+      }
+
+      .reference {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        margin-top: 10px;
+      }
+
+      .reference img {
+        width: 82px;
+        height: 82px;
+        object-fit: contain;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--panel-2);
+      }
+
+      .checker {
+        background-image: linear-gradient(45deg, #2a2220 25%, transparent 25%),
+          linear-gradient(-45deg, #2a2220 25%, transparent 25%),
+          linear-gradient(45deg, transparent 75%, #2a2220 75%),
+          linear-gradient(-45deg, transparent 75%, #2a2220 75%);
+        background-size: 16px 16px;
+        background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+      }
+
+      /* The frame-line controls sit right above the picture they draw on. */
+      .lines-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px 14px;
+        flex-wrap: wrap;
+        margin-top: 14px;
+        padding: 8px 11px;
+        background: var(--panel-2);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .lines-bar label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        font-size: 12px;
+      }
+
+      .lines-bar .thickness {
+        flex: 1 1 120px;
+        min-width: 110px;
+      }
+
+      .lines-bar input[type="range"] {
+        flex: 1;
+      }
+
+      input[type="color"] {
+        width: 36px;
+        height: 26px;
+        padding: 2px;
+        background: var(--panel-2);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        cursor: pointer;
+      }
+
+      input[type="range"] {
+        width: 100%;
+        accent-color: var(--accent);
+        padding: 0;
+      }
+
+      /* Sliders with their current value beside the name. */
+      .sliders {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px 18px;
+        margin-top: 14px;
+      }
+
+      .slider label {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 2px;
+      }
+
+      .slider label b {
+        color: var(--text);
+        font-weight: 650;
+      }
+
+      #sheetPreview {
+        width: 100%;
+        height: auto;
+        margin-top: 10px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        cursor: crosshair;
+      }
+
+      #playhead {
+        border-radius: 8px;
+        border: 1px solid var(--line);
+      }
+
+      .status {
+        margin-top: 10px;
+        font-size: 13px;
+        color: var(--accent);
+        min-height: 18px;
+      }
+
+      .pill {
+        display: inline-block;
+        font-size: 12px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 2px 10px;
+        color: var(--muted);
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+
+      td,
+      th {
+        text-align: left;
+        padding: 5px 8px;
+        border-bottom: 1px solid var(--line);
+        color: var(--muted);
+      }
+
+      th {
+        color: var(--text);
+      }
+
+      details {
+        margin-top: 14px;
+      }
+
+      summary {
+        cursor: pointer;
+        color: var(--accent);
+        font-size: 13px;
+      }
+
+      .hint {
+        font-size: 13px;
+        margin: 10px 0 0;
+      }
+    </style>
+  </head>
+
+  <body>
+    <header>
+      <h1>Toon Sprite Studio</h1>
+      <p>Describe a pet, get the prompt, drop the picture back in, and export a pack - all offline, in this page.</p>
+    </header>
+
+    <main>
+      <div>
+        <section>
+          <h2>1. Describe what you want</h2>
+
+          <div class="field">
+            <label for="subject">What is it?</label>
+            <textarea
+              id="subject"
+              placeholder="a fluffy orange shiba inu puppy with a blue collar"
+            ></textarea>
+          </div>
+
+          <div class="field">
+            <label>What kind of character?</label>
+            <div class="kinds" id="kinds"></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="colours">Colours (optional)</label>
+              <input id="colours" type="text" placeholder="cream fur, brown ears, pink nose" />
+            </div>
+            <div class="field">
+              <label for="background">Background the model should draw</label>
+              <select id="background">
+                <option value="magenta">Flat magenta #FF00FF (easiest to remove)</option>
+                <option value="transparent">Transparent (only some models can)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="style">Art style (optional - leave blank for the default)</label>
+            <input id="style" type="text" placeholder="soft watercolour storybook illustration" />
+          </div>
+
+          <div class="field">
+            <label for="notes">Anything else (optional)</label>
+            <input id="notes" type="text" placeholder="wearing tiny red boots, always smiling" />
+          </div>
+
+          <div class="field slider">
+            <label for="padding">Space around each pose <b id="paddingValue">8%</b></label>
+            <input id="padding" type="range" min="0" max="25" step="1" value="8" />
+            <p class="hint">
+              How much of every cell the model must leave empty around the character. More space
+              keeps tails, ears and wings out of the next frame.
+            </p>
+          </div>
+
+          <label class="check">
+            <input id="pixelArt" type="checkbox" />
+            <span>Pixel art instead of smooth vector art</span>
+          </label>
+
+          <div class="field" style="margin-top: 16px">
+            <label>Reference image (optional)</label>
+            <div class="drop small" id="refDrop">
+              <strong>Drop a reference picture here</strong>
+              <div>the prompt will tell the model to copy this character</div>
+              <input id="refFile" type="file" accept="image/*" hidden />
+            </div>
+            <div class="reference" id="refPreview" hidden>
+              <img id="refImage" alt="reference" />
+              <div>
+                <div id="refName" class="pill"></div>
+                <p class="hint">
+                  Attach this same file to your image model along with the prompt below.
+                  <button id="refClear" class="secondary small" type="button">Remove</button>
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <h2>2. Copy the prompt</h2>
+          <p>
+            Paste this into any image model (Midjourney, DALL&middot;E, Firefly, Stable Diffusion,
+            Nano Banana&hellip;), together with the reference image if you added one.
+          </p>
+          <textarea id="prompt" spellcheck="false"></textarea>
+          <div class="row">
+            <button id="copyPrompt" type="button">Copy prompt</button>
+            <button id="resetPrompt" class="secondary" type="button">Rewrite from my description</button>
+            <span class="pill" id="copyState"></span>
+          </div>
+          <p class="hint">Edit it freely - the boxes above stop rewriting it once you do.</p>
+
+          <details>
+            <summary>If the model cannot hold the grid: one row at a time</summary>
+            <p class="hint">
+              Generate each row as its own strip, then drop all of them in together below -
+              they are stacked in the order you select them.
+            </p>
+            <div class="field">
+              <label for="rowPick">Row</label>
+              <select id="rowPick"></select>
+            </div>
+            <textarea id="rowPrompt" readonly style="height: 150px; font-family: ui-monospace, Consolas, monospace; font-size: 12px"></textarea>
+            <div class="row">
+              <button id="copyRow" class="secondary" type="button">Copy this row's prompt</button>
+            </div>
+          </details>
+        </section>
+
+        <section>
+          <h2>Sheet format</h2>
+          <table id="rowTable">
+            <thead>
+              <tr>
+                <th>Row</th>
+                <th>Animation</th>
+                <th>Frames</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </section>
+      </div>
+
+      <div>
+        <section>
+          <h2>3. Clean up the picture</h2>
+          <div class="drop" id="drop">
+            <strong>Drop the generated sheet here</strong>
+            <div>or click to choose a PNG / JPG - a full sheet, or one row at a time</div>
+            <input id="file" type="file" accept="image/*" multiple hidden />
+          </div>
+
+          <div class="sliders">
+            <div class="slider">
+              <label for="columns">Frames across <b id="columnsValue">8</b></label>
+              <input id="columns" type="range" min="1" max="16" step="1" value="8" />
+            </div>
+            <div class="slider">
+              <label for="rows">Rows down <b id="rowsValue">10</b></label>
+              <input id="rows" type="range" min="1" max="16" step="1" value="10" />
+            </div>
+            <div class="slider">
+              <label for="frameSize">Frame size <b id="frameSizeValue">128 px</b></label>
+              <input id="frameSize" type="range" min="32" max="256" step="8" value="128" />
+            </div>
+            <div class="slider">
+              <label for="tolerance">Background tolerance <b id="toleranceValue">60</b></label>
+              <input id="tolerance" type="range" min="0" max="160" step="1" value="60" />
+            </div>
+            <div class="slider">
+              <label for="anchor">Feet position <b id="anchorValue">92%</b></label>
+              <input id="anchor" type="range" min="0.5" max="1" step="0.01" value="0.92" />
+            </div>
+          </div>
+
+          <div class="row">
+            <button id="pickCorner" class="secondary" type="button">Remove corner colour</button>
+            <button id="undoKey" class="secondary" type="button">Undo</button>
+            <span class="pill" id="keyColour">no background removed</span>
+          </div>
+          <p class="hint">Or click any background pixel in the picture below to remove that colour.</p>
+
+          <!-- Guides over the preview only: the exported PNG never gets them. -->
+          <div class="lines-bar">
+            <label><input id="gridOn" type="checkbox" checked /> <span>Frame lines</span></label>
+            <label><input id="gridLabels" type="checkbox" checked /> <span>Row names</span></label>
+            <label><input id="gridFeet" type="checkbox" checked /> <span>Feet line</span></label>
+            <label title="Line colour"><span>Colour</span>
+              <input id="lineColour" type="color" value="#f49e4c" />
+            </label>
+            <label class="thickness"><span>Thickness</span>
+              <input id="lineWidth" type="range" min="1" max="6" step="0.5" value="1.5" />
+            </label>
+          </div>
+
+          <canvas id="sheetPreview" class="checker"></canvas>
+          <div class="status" id="status">Waiting for a picture&hellip;</div>
+        </section>
+
+        <section>
+          <h2>4. Check it and export</h2>
+          <div class="grid-2">
+            <div>
+              <label for="animation">Animation</label>
+              <select id="animation"></select>
+            </div>
+            <div>
+              <label for="petId">Pack id (folder name)</label>
+              <input id="petId" type="text" value="my-pet" />
+            </div>
+          </div>
+
+          <div class="row">
+            <canvas id="playhead" class="checker" width="192" height="192"></canvas>
+            <div>
+              <button id="flip" class="secondary small" type="button">Flip</button>
+              <p class="hint">
+                Pets face <strong>right</strong> in the sheet; Toon mirrors them when they
+                walk the other way.
+              </p>
+            </div>
+          </div>
+
+          <div class="row">
+            <button id="exportPng" disabled type="button">Download sprite.png</button>
+            <button id="exportJson" class="secondary" disabled type="button">Download pet.json</button>
+          </div>
+          <p class="hint">
+            Put both files in a folder named after the pack id, inside the sprite packs folder
+            (control panel &rarr; <em>Pets folder</em>), then choose <em>Reload sprite packs</em>.
+          </p>
+        </section>
+      </div>
+    </main>
+
+    <script>
+      const P = window.ToonPrompt;
+      const $ = (id) => document.getElementById(id);
+
+      /* ------------------------------------------------------------ *
+       * Step 1 + 2: describing the character and building the prompt
+       * ------------------------------------------------------------ */
+
+      const describe = {
+        kind: 'creature',
+        reference: null,
+        /** True once the prompt has been edited by hand. */
+        edited: false,
+      };
+
+      // Character-kind buttons.
+      for (const id of P.KIND_IDS) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = P.KINDS[id].label;
+        button.dataset.kind = id;
+        button.addEventListener('click', () => {
+          describe.kind = id;
+          refreshKinds();
+          refreshPrompt();
+        });
+        $('kinds').appendChild(button);
+      }
+
+      function refreshKinds() {
+        for (const button of $('kinds').querySelectorAll('button')) {
+          button.classList.toggle('selected', button.dataset.kind === describe.kind);
+        }
+      }
+
+      /** Everything the prompt builder needs, read straight off the form. */
+      function promptOptions() {
+        return {
+          subject: $('subject').value.trim() || $('subject').placeholder,
+          kind: describe.kind,
+          style: $('style').value.trim(),
+          colours: $('colours').value.trim(),
+          background: $('background').value,
+          pixelArt: $('pixelArt').checked,
+          padding: Number($('padding').value),
+          reference: Boolean(describe.reference),
+          notes: buildNotes(),
+        };
+      }
+
+      /**
+       * The free-text notes. What to say about a reference picture lives in
+       * prompt-data.js, so the tools all word it the same way.
+       */
+      function buildNotes() {
+        return $('notes').value.trim();
+      }
+
+      function refreshPrompt(options2) {
+        const force = options2 && options2.force;
+        const options = promptOptions();
+        // The single-row prompt is always regenerated; the main one is left
+        // alone once the user has taken it over.
+        $('rowPrompt').value = P.buildRowPrompt(options, $('rowPick').value);
+        if (describe.edited && !force) return;
+
+        $('prompt').value = P.buildPrompt(options);
+        describe.edited = false;
+      }
+
+      $('prompt').addEventListener('input', () => {
+        describe.edited = true;
+        flashCopy('edited by you');
+      });
+
+      $('resetPrompt').addEventListener('click', () => {
+        refreshPrompt({ force: true });
+        flashCopy('rewritten');
+      });
+
+      $('padding').addEventListener('input', () => {
+        $('paddingValue').textContent = $('padding').value + '%';
+        refreshPrompt();
+      });
+
+      for (const id of ['subject', 'style', 'colours', 'notes', 'background', 'pixelArt']) {
+        $(id).addEventListener('input', refreshPrompt);
+        $(id).addEventListener('change', refreshPrompt);
+      }
+
+      $('copyPrompt').addEventListener('click', () => copy($('prompt'), 'Copied'));
+      $('copyRow').addEventListener('click', () => copy($('rowPrompt'), 'Row prompt copied'));
+
+      async function copy(field, message) {
+        try {
+          await navigator.clipboard.writeText(field.value);
+          flash(message);
+        } catch {
+          // Clipboard access is blocked on file:// in some browsers.
+          field.select();
+          flash('Press Ctrl/Cmd + C');
+        }
+      }
+
+      function flash(message) {
+        $('copyState').textContent = message;
+        setTimeout(() => {
+          $('copyState').textContent = '';
+        }, 2500);
+      }
+
+      /* ---- reference image ---------------------------------------- */
+
+      const refDrop = $('refDrop');
+      refDrop.addEventListener('click', () => $('refFile').click());
+      refDrop.addEventListener('dragover', (event) => {
+        event.preventDefault();
+        refDrop.classList.add('over');
+      });
+      refDrop.addEventListener('dragleave', () => refDrop.classList.remove('over'));
+      refDrop.addEventListener('drop', (event) => {
+        event.preventDefault();
+        refDrop.classList.remove('over');
+        useReference(event.dataTransfer.files[0]);
+      });
+      $('refFile').addEventListener('change', () => useReference($('refFile').files[0]));
+      $('refClear').addEventListener('click', () => useReference(null));
+
+      function useReference(file) {
+        if (describe.reference) URL.revokeObjectURL(describe.reference.url);
+
+        if (!file || !file.type.startsWith('image/')) {
+          describe.reference = null;
+          $('refPreview').hidden = true;
+          refDrop.hidden = false;
+          refreshPrompt();
+          return;
+        }
+
+        describe.reference = { name: file.name, url: URL.createObjectURL(file) };
+        $('refImage').src = describe.reference.url;
+        $('refName').textContent = file.name;
+        $('refPreview').hidden = false;
+        refDrop.hidden = true;
+        refreshPrompt();
+      }
+
+      /* ---- row reference table + pickers --------------------------- */
+
+      const tableBody = $('rowTable').querySelector('tbody');
+      P.ROWS.forEach((row, index) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML =
+          '<td>' + (index + 1) + '</td><td>' + row.name + '</td><td>' + row.frames + '</td>';
+        tableBody.appendChild(tr);
+
+        for (const select of [$('animation'), $('rowPick')]) {
+          const option = document.createElement('option');
+          option.value = select === $('rowPick') ? row.name : String(index);
+          option.textContent = row.name;
+          select.appendChild(option);
+        }
+      });
+      $('rowPick').addEventListener('change', refreshPrompt);
+
+      refreshKinds();
+      refreshPrompt();
+
+      /* ------------------------------------------------------------ *
+       * Step 3 + 4: cleaning up and exporting
+       * ------------------------------------------------------------ */
+
+      const state = {
+        sheet: null,
+        /** The pictures as they were dropped in, for re-slicing. */
+        source: [],
+        /** Background colours removed so far, re-applied after a re-slice. */
+        keyed: [],
+        history: [],
+        flip: false,
+        playing: 0,
+        lastTick: 0,
+        timer: 0,
+        readouts: [],
+      };
+
+      const drop = $('drop');
+      drop.addEventListener('click', () => $('file').click());
+      drop.addEventListener('dragover', (event) => {
+        event.preventDefault();
+        drop.classList.add('over');
+      });
+      drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+      drop.addEventListener('drop', (event) => {
+        event.preventDefault();
+        drop.classList.remove('over');
+        handleFiles([...event.dataTransfer.files]);
+      });
+      $('file').addEventListener('change', () => handleFiles([...$('file').files]));
+
+      async function handleFiles(files) {
+        const images = files.filter((file) => file.type.startsWith('image/'));
+        if (!images.length) {
+          setStatus('That was not an image file.');
+          return;
+        }
+
+        try {
+          const bitmaps = await Promise.all(images.map((file) => createImageBitmap(file)));
+          state.source = bitmaps;
+          state.keyed = [];
+          state.sheet = bitmaps.length === 1 ? fromSingleImage(bitmaps[0]) : fromRowStrips(bitmaps);
+          state.history = [];
+          updateReadouts();
+          $('keyColour').textContent = 'no background removed';
+          redraw();
+          setStatus(
+            bitmaps.length === 1
+              ? 'Loaded a ' + state.sheet.width + ' x ' + state.sheet.height + ' sheet.'
+              : 'Stacked ' + bitmaps.length + ' rows into one sheet.',
+          );
+          $('exportPng').disabled = false;
+          $('exportJson').disabled = false;
+        } catch (error) {
+          setStatus('Could not read that image: ' + error.message);
+        }
+      }
+
+      /** One image is the whole sheet, rescaled onto the grid. */
+      function fromSingleImage(bitmap) {
+        const { columns, rows, frameSize } = readGrid();
+        const canvas = document.createElement('canvas');
+        canvas.width = columns * frameSize;
+        canvas.height = rows * frameSize;
+        // Models rarely return exactly the size they were asked for; scaling
+        // onto the grid puts the cell boundaries where the manifest says.
+        canvas.getContext('2d', { willReadFrequently: true }).drawImage(
+          bitmap,
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+        );
+        return canvas;
+      }
+
+      /** Several images are one row each, stacked top to bottom. */
+      function fromRowStrips(bitmaps) {
+        const { columns, frameSize } = readGrid();
+        const canvas = document.createElement('canvas');
+        canvas.width = columns * frameSize;
+        canvas.height = bitmaps.length * frameSize;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        bitmaps.forEach((bitmap, index) => {
+          ctx.drawImage(bitmap, 0, index * frameSize, canvas.width, frameSize);
+        });
+        $('rows').value = String(bitmaps.length);
+        return canvas;
+      }
+
+      function readGrid() {
+        return {
+          columns: clamp(parseInt($('columns').value, 10) || 8, 1, 16),
+          rows: clamp(parseInt($('rows').value, 10) || P.SHEET.rows, 1, 16),
+          frameSize: clamp(parseInt($('frameSize').value, 10) || 128, 16, 512),
+        };
+      }
+
+      function clamp(value, min, max) {
+        return Math.min(max, Math.max(min, value));
+      }
+
+      $('pickCorner').addEventListener('click', () => {
+        if (!state.sheet) return;
+        const ctx = state.sheet.getContext('2d', { willReadFrequently: true });
+        const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+        removeColour([r, g, b]);
+      });
+
+      $('sheetPreview').addEventListener('click', (event) => {
+        if (!state.sheet) return;
+        const bounds = $('sheetPreview').getBoundingClientRect();
+        const x = Math.floor(((event.clientX - bounds.left) / bounds.width) * state.sheet.width);
+        const y = Math.floor(((event.clientY - bounds.top) / bounds.height) * state.sheet.height);
+        const ctx = state.sheet.getContext('2d', { willReadFrequently: true });
+        const [r, g, b] = ctx.getImageData(x, y, 1, 1).data;
+        removeColour([r, g, b]);
+      });
+
+      $('undoKey').addEventListener('click', () => {
+        const previous = state.history.pop();
+        if (!previous) return;
+        state.sheet.getContext('2d').putImageData(previous, 0, 0);
+        redraw();
+        setStatus('Undone.');
+      });
+
+      /**
+       * Make every pixel close to `colour` transparent, and fade the ones just
+       * outside the tolerance so no coloured halo is left behind.
+       */
+      function removeColour([r, g, b]) {
+        const tolerance = clamp(parseInt($('tolerance').value, 10) || 0, 0, 160);
+        const ctx = state.sheet.getContext('2d', { willReadFrequently: true });
+        const image = ctx.getImageData(0, 0, state.sheet.width, state.sheet.height);
+
+        state.history.push(new ImageData(new Uint8ClampedArray(image.data), image.width, image.height));
+        if (state.history.length > 5) state.history.shift();
+        state.keyed.push([r, g, b]);
+
+        const data = image.data;
+        const feather = Math.max(8, tolerance * 0.5);
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] === 0) continue;
+          const distance = Math.sqrt(
+            (data[i] - r) ** 2 + (data[i + 1] - g) ** 2 + (data[i + 2] - b) ** 2,
+          );
+          if (distance <= tolerance) {
+            data[i + 3] = 0;
+          } else if (distance <= tolerance + feather) {
+            data[i + 3] = Math.min(data[i + 3], Math.round(255 * ((distance - tolerance) / feather)));
+          }
+        }
+
+        ctx.putImageData(image, 0, 0);
+        $('keyColour').textContent = 'removed rgb(' + r + ', ' + g + ', ' + b + ')';
+        redraw();
+        setStatus('Background removed. Click another pixel to remove a second colour.');
+      }
+
+      function redraw() {
+        if (!state.sheet) return;
+        const preview = $('sheetPreview');
+        preview.width = state.sheet.width;
+        preview.height = state.sheet.height;
+        const ctx = preview.getContext('2d');
+        ctx.clearRect(0, 0, preview.width, preview.height);
+        ctx.drawImage(state.sheet, 0, 0);
+        drawGuides(ctx, preview);
+      }
+
+      /**
+       * The frame lines. Guides only - they go on the preview canvas, never on
+       * `state.sheet`, which is what gets exported.
+       */
+      function drawGuides(ctx, preview) {
+        if (!$('gridOn').checked) return;
+
+        const { columns, rows, frameSize } = readGrid();
+        const rowCount = state.source.length > 1 ? state.source.length : rows;
+
+        // The canvas is shown much smaller than it is, so a one-pixel line
+        // would vanish. Scale the pen by however much CSS is shrinking it.
+        const shownWidth = preview.getBoundingClientRect().width || preview.width;
+        const scale = preview.width / Math.max(1, shownWidth);
+        const pen = Math.max(1, scale * (Number($('lineWidth').value) || 1.5));
+        const colour = $('lineColour').value || '#f49e4c';
+
+        ctx.save();
+        ctx.strokeStyle = colour;
+        ctx.lineWidth = pen;
+
+        ctx.beginPath();
+        for (let column = 0; column <= columns; column += 1) {
+          const x = Math.min(column * frameSize, preview.width - pen / 2);
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, preview.height);
+        }
+        for (let row = 0; row <= rowCount; row += 1) {
+          const y = Math.min(row * frameSize, preview.height - pen / 2);
+          ctx.moveTo(0, y);
+          ctx.lineTo(preview.width, y);
+        }
+        ctx.stroke();
+
+        if ($('gridFeet').checked) {
+          const anchor = readAnchor();
+          ctx.globalAlpha = 0.5;
+          ctx.setLineDash([pen * 5, pen * 5]);
+          ctx.beginPath();
+          for (let row = 0; row < rowCount; row += 1) {
+            const y = row * frameSize + anchor * frameSize;
+            ctx.moveTo(0, y);
+            ctx.lineTo(preview.width, y);
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.globalAlpha = 1;
+        }
+
+        if ($('gridLabels').checked) {
+          const size = Math.max(11 * scale, frameSize * 0.11);
+          ctx.font = '650 ' + size + 'px system-ui, -apple-system, "Segoe UI", sans-serif';
+          ctx.textBaseline = 'top';
+          ctx.lineWidth = Math.max(1, size / 6);
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.8)';
+          ctx.fillStyle = colour;
+
+          for (let row = 0; row < rowCount; row += 1) {
+            const name = P.ROWS[row] ? P.ROWS[row].name : 'row ' + (row + 1);
+            const x = pen + size * 0.35;
+            const y = row * frameSize + pen + size * 0.3;
+            ctx.strokeText(name, x, y);
+            ctx.fillText(name, x, y);
+          }
+        }
+
+        ctx.restore();
+      }
+
+      function readAnchor() {
+        const value = Number($('anchor').value);
+        return Number.isFinite(value) ? clamp(value, 0.5, 1) : 0.92;
+      }
+
+      /** Slice the dropped picture again, then put the removed colours back. */
+      function reslice() {
+        if (!state.source.length) return;
+        state.sheet =
+          state.source.length === 1 ? fromSingleImage(state.source[0]) : fromRowStrips(state.source);
+        // The undo snapshots belong to the old size, so they go with it.
+        state.history = [];
+        const colours = state.keyed;
+        state.keyed = [];
+        for (const colour of colours) removeColour(colour);
+        redraw();
+        setStatus('Re-sliced onto ' + state.sheet.width + ' x ' + state.sheet.height + '.');
+      }
+
+      /** Re-slicing is not cheap, so a dragged slider waits until it settles. */
+      function scheduleReslice() {
+        clearTimeout(state.timer);
+        state.timer = setTimeout(reslice, 150);
+      }
+
+      const SLIDERS = {
+        columns: { format: (value) => value, reslice: true },
+        rows: { format: (value) => value, reslice: true },
+        frameSize: { format: (value) => value + ' px', reslice: true },
+        tolerance: { format: (value) => value, reslice: false },
+        anchor: { format: (value) => Math.round(Number(value) * 100) + '%', reslice: false },
+      };
+
+      function updateReadouts() {
+        for (const show of state.readouts) show();
+      }
+
+      function wireGrid() {
+        for (const id of Object.keys(SLIDERS)) {
+          const input = $(id);
+          const readout = $(id + 'Value');
+          const show = () => {
+            readout.textContent = SLIDERS[id].format(input.value);
+          };
+
+          state.readouts.push(show);
+          show();
+
+          input.addEventListener('input', () => {
+            show();
+            // The lines follow the slider at once; the slicing waits.
+            redraw();
+            if (SLIDERS[id].reslice) scheduleReslice();
+          });
+        }
+
+        for (const id of ['gridOn', 'gridLabels', 'gridFeet', 'lineColour', 'lineWidth']) {
+          $(id).addEventListener('input', redraw);
+        }
+
+        let resizeTimer = 0;
+        window.addEventListener('resize', () => {
+          clearTimeout(resizeTimer);
+          resizeTimer = setTimeout(redraw, 120);
+        });
+      }
+
+      wireGrid();
+
+      $('flip').addEventListener('click', () => {
+        state.flip = !state.flip;
+      });
+
+      function tickPreview(now) {
+        requestAnimationFrame(tickPreview);
+        if (!state.sheet) return;
+
+        const index = parseInt($('animation').value, 10) || 0;
+        const row = P.ROWS[index];
+        const { columns, frameSize } = readGrid();
+        const fps = 8;
+
+        if (now - state.lastTick > 1000 / fps) {
+          state.lastTick = now;
+          state.playing = (state.playing + 1) % row.frames;
+        }
+
+        const canvas = $('playhead');
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.save();
+        if (state.flip) {
+          ctx.translate(canvas.width, 0);
+          ctx.scale(-1, 1);
+        }
+        ctx.drawImage(
+          state.sheet,
+          Math.min(state.playing, columns - 1) * frameSize,
+          index * frameSize,
+          frameSize,
+          frameSize,
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+        );
+        ctx.restore();
+      }
+      requestAnimationFrame(tickPreview);
+
+      $('exportPng').addEventListener('click', () => {
+        state.sheet.toBlob((blob) => download(blob, 'sprite.png'), 'image/png');
+      });
+
+      $('exportJson').addEventListener('click', () => {
+        const { columns, rows, frameSize } = readGrid();
+        const id = ($('petId').value || 'my-pet').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+
+        const animations = {};
+        P.ROWS.forEach((row, index) => {
+          if (index > rows - 1) return;
+          animations[row.name] = {
+            row: index,
+            frames: Math.min(row.frames, columns),
+            fps: row.fps || defaultFps(row.name),
+            loop: row.name !== 'greet',
+          };
+        });
+
+        const manifest = {
+          id,
+          name: id.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+          author: 'made with Toon Sprite Studio',
+          sheet: 'sprite.png',
+          frame: { width: frameSize, height: frameSize },
+          grid: { columns, rows },
+          scale: 1,
+          movement: 'ground',
+          anchor: { x: 0.5, y: readAnchor() },
+          hitbox: { width: 0.62, height: 0.68 },
+          pixelArt: false,
+          animations,
+        };
+
+        download(new Blob([JSON.stringify(manifest, null, 2)], { type: 'application/json' }), 'pet.json');
+      });
+
+      /** Sensible playback rates, matching the app's own defaults. */
+      function defaultFps(name) {
+        const rates = { idle: 6, walk: 10, run: 14, sit: 5, sleep: 3, grabbed: 6, fall: 8, greet: 10, dance: 12, hurt: 12 };
+        return rates[name] || 8;
+      }
+
+      function download(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function setStatus(message) {
+        $('status').textContent = message;
+      }
+    </script>
+  </body>
+</html>
