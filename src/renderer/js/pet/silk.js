@@ -5,11 +5,19 @@
  * can lower itself down one to hang in mid-air. Both are the same thing: a
  * short path of points ending at the pet, drawn behind the sprite.
  *
- * The trail is deliberately kept short. Toon only repaints the rectangles that
- * changed, and a thread stretching right round the screen would mean
- * repainting the whole screen on every frame - which is exactly what the rest
- * of the renderer works to avoid.
+ * Two kinds:
+ *
+ *   drag  the line a climber lays behind it as it walks. A path of points,
+ *         pinned to each corner it turns.
+ *   hang  a real rope ([`rope.js`](./rope.js)) it is hanging or swinging from,
+ *         which sags and whips under its own weight.
+ *
+ * The dragged trail is deliberately kept short. Toon only repaints the
+ * rectangles that changed, and a thread stretching right round the screen
+ * would mean repainting the whole screen on every frame - which is exactly
+ * what the rest of the renderer works to avoid.
  */
+import { Rope } from './rope.js';
 
 /** How long a dragged thread may get, in pixels, before it is trimmed. */
 const MAX_TRAIL = 260;
@@ -51,9 +59,41 @@ export function anchorSilkAt(pet, x, y) {
   if (pet.silk.points.length > MAX_POINTS) pet.silk.points.shift();
 }
 
-/** Fix one end in place and let the pet down on the thread. */
-export function hangSilk(pet, x, y) {
-  pet.silk = { mode: 'hang', points: [{ x, y }], sway: Math.random() * Math.PI * 2 };
+/**
+ * Shoot a web at a point and hold on to it.
+ *
+ * @param {number} length how much rope is let out; longer sags more
+ */
+export function hangSilk(pet, x, y, length) {
+  const anchor = { x, y };
+  // Where the pet holds the web: the top of its head, not its feet.
+  const tip = { x: pet.x, y: pet.y - (pet.height ?? 0) * 0.92 };
+
+  pet.silk = {
+    mode: 'hang',
+    points: [anchor],
+    anchor,
+    rope: new Rope(anchor, tip, length),
+  };
+}
+
+/**
+ * Advance the rope. Called every frame from the pet, not from the state, so
+ * the rope keeps swinging even while the pet is doing something else.
+ */
+export function updateSilk(pet, dt) {
+  const silk = pet.silk;
+  if (!silk?.rope) return;
+
+  silk.rope.update(dt, silk.anchor, silkTip(pet));
+}
+
+/** How far the pet is from the point it is hanging on. */
+export function ropeSpan(pet) {
+  const silk = pet.silk;
+  if (!silk?.anchor) return 0;
+  const tip = silkTip(pet);
+  return Math.hypot(tip.x - silk.anchor.x, tip.y - silk.anchor.y);
 }
 
 /** Let go of it: grabbed, knocked off, or back on the floor. */
@@ -95,7 +135,10 @@ function trim(silk, tip) {
 
 /** The whole thread, anchor first, pet last - or null if there is none. */
 export function silkPath(pet) {
-  if (!pet.silk?.points?.length) return null;
+  if (!pet.silk) return null;
+  // A hanging rope is simulated, so its shape is the rope's own.
+  if (pet.silk.rope) return pet.silk.rope.path();
+  if (!pet.silk.points?.length) return null;
   return [...pet.silk.points, silkTip(pet)];
 }
 
@@ -118,7 +161,17 @@ export function drawSilk(ctx, pet) {
 
   ctx.beginPath();
   ctx.moveTo(path[0].x, path[0].y);
-  for (let i = 1; i < path.length; i += 1) ctx.lineTo(path[i].x, path[i].y);
+  if (path.length > 3) {
+    // Through the midpoints, so a simulated rope draws as one smooth curve.
+    for (let i = 1; i < path.length - 1; i += 1) {
+      const midX = (path[i].x + path[i + 1].x) / 2;
+      const midY = (path[i].y + path[i + 1].y) / 2;
+      ctx.quadraticCurveTo(path[i].x, path[i].y, midX, midY);
+    }
+    ctx.lineTo(path[path.length - 1].x, path[path.length - 1].y);
+  } else {
+    for (let i = 1; i < path.length; i += 1) ctx.lineTo(path[i].x, path[i].y);
+  }
 
   ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)';
   ctx.lineWidth = width + 1.4;
@@ -167,7 +220,17 @@ export function silkBounds(pet) {
  * the renderer's "has anything changed?" test.
  */
 export function silkKey(pet) {
-  if (!pet.silk?.points?.length) return '';
+  if (!pet.silk) return '';
+
+  // A simulated rope changes shape without moving its ends, so the middle of
+  // it goes into the key as well.
+  if (pet.silk.rope) {
+    const points = pet.silk.rope.points;
+    const middle = points[Math.floor(points.length / 2)];
+    return `hang.${Math.round(pet.silk.anchor.x)}.${Math.round(pet.silk.anchor.y)}.${Math.round(middle.x)}.${Math.round(middle.y)}`;
+  }
+
+  if (!pet.silk.points?.length) return '';
   const first = pet.silk.points[0];
   return `${pet.silk.mode}${pet.silk.points.length}.${Math.round(first.x)}.${Math.round(first.y)}`;
 }

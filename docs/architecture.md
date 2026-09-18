@@ -101,13 +101,23 @@ window, and a renderer crash loses nothing: the overlay reloads, asks
 
 ## Walking between monitors
 
-1. The pet reaches the edge of its overlay and the renderer calls
-   `world.requestExit()`.
-2. The main process converts the position to global screen coordinates and
-   looks for a monitor whose work area contains that point.
+1. The pet reaches the edge of its overlay - **half its own width short of it**,
+   because its position is the point it stands on, and walking to the last
+   pixel would leave half the animal off the screen. It stops there, in the
+   `edge` state, and the renderer calls `world.requestExit()`.
+2. The main process converts the position to global screen coordinates -
+   pushed past the edge by that same half width - and looks for a monitor whose
+   work area contains that point.
 3. If there is one, the pet is removed from the old overlay and added to the
    new one with `entry: "handoff"` - same velocity, same facing, same state.
-4. If there is not, the request is refused and the pet turns around.
+4. If there is not, the request is refused. The pet is already standing at the
+   edge looking over it; after a moment it turns round and walks back.
+
+The waiting matters: the answer takes a frame or two to come back, and a pet
+that kept walking in the meantime would visibly slide off the screen before
+snapping back. A flying pet has no edge state - it banks away instead
+(`keepInside`), because an insect pressed flat against the side of the screen
+looks like one against a window.
 
 ## The simulation
 
@@ -153,17 +163,36 @@ The `patrol` state turns that into a lap: it keeps the pet going round corner
 after corner - refusing the usual invitation to wander onto another monitor
 while it does - with a beat at each one.
 
-### The thread
+### The thread, and swinging on it
 
-[`silk.js`](../src/renderer/js/pet/silk.js) is a path of points ending at the
-pet, drawn behind the sprite. A climber pays one out whenever it is off the
-floor, pins it to each corner it turns, and can fix one end and abseil down it
-(the `dangle` state).
+[`silk.js`](../src/renderer/js/pet/silk.js) has two kinds of silk. The
+**dragline** is a path of points ending at the pet: a climber pays one out
+whenever it is off the floor and pins it to each corner it turns. It is trimmed
+to a couple of hundred pixels on purpose - the renderer repaints only the
+rectangles that changed, and a thread running right round the screen would mean
+repainting the whole screen every frame.
 
-The trail is trimmed to a couple of hundred pixels on purpose. The renderer
-repaints only the rectangles that changed, and a thread running right round the
-screen would mean repainting the whole screen every frame - so the far end is
-pulled along the path rather than left where the pet started.
+The **rope** ([`rope.js`](../src/renderer/js/pet/rope.js)) is simulated rather
+than drawn: twelve points, Verlet integration, distance constraints solved five
+times a frame, both ends pinned. It sags under its own weight, whips when the
+spider changes direction and settles on its own, which is the difference
+between a rope and a line between two points.
+
+The pet hanging off it is a second, separate simulation: gravity, then a
+constraint that says it may be anywhere inside the rope but never outside. That
+one constraint gives a pendulum for free. On top of it:
+
+* a **pump** along the arc, strongest at the bottom, the way a child works a
+  swing - without it a swing dies out instead of building;
+* the web is **reeled in** while rising, which lifts the arc into the next one;
+* it **lets go** near the top of the forward arc and keeps its speed, so the
+  release throws it onwards rather than dropping it.
+
+`leap` and `swing` alternate: jump, web out on the way down, swing, release,
+web out again - two to four times before it lands and walks off. A web is only
+shot at something within reach above (`webAnchor`), because a rope as long as
+the screen is a fall, not a swing; that is why a spider climbs a wall before it
+starts slinging.
 
 ### Flying
 
@@ -172,6 +201,17 @@ steering looks like a cursor sliding between waypoints, so three things are
 layered on top: the velocity is eased rather than set, so turns curve; a
 sideways wave at the wing-beat rate is added; and the speed itself rises and
 falls. Targets are short hops rather than trips across the screen.
+
+### Not all walking the same way
+
+Three small rules keep a screenful of pets from collecting in one corner:
+
+* which way a new pet faces is a coin toss - every pet starting out facing
+  right was enough to drift the whole lot to the right-hand edge;
+* `chooseDirection()` heads back towards the middle when a pet sets off from
+  near an end, and otherwise mostly carries on;
+* `crowdedAhead()` looks for another pet on the same surface within about a
+  body's width in front, and turns rather than walking through it.
 
 ### Meeting each other
 

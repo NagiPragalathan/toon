@@ -2,11 +2,15 @@ import { Pet } from '../pet/pet.js';
 import { Fight } from '../pet/fight.js';
 import { Encounter, routineFor, findPair } from '../pet/encounter.js';
 import { SpriteSheet } from './spriteSheet.js';
-import { randomFloat } from '../util/random.js';
+import { randomFloat, chance } from '../util/random.js';
 import { FRAME } from '../pet/tuning.js';
 
 /** How long between chances for two pets to notice each other, in seconds. */
-const ENCOUNTER_INTERVAL = { min: 9, max: 26 };
+/**
+ * How long between two pets noticing each other. Long enough that a meeting
+ * is a moment rather than the thing they spend the day doing.
+ */
+const ENCOUNTER_INTERVAL = { min: 16, max: 44 };
 
 /**
  * Everything drawn on one monitor: the canvas, the pets standing on it, and
@@ -125,6 +129,7 @@ export class World {
       case 'restore':
         // The overlay reloaded; put the pet back where it belongs, quietly.
         pet.x = randomFloat(this.width * 0.15, this.width * 0.85);
+        pet.facing = chance(0.5) ? 1 : -1;
         if (pet.movement === 'flyer') {
           pet.y = randomFloat(this.floorY * 0.2, this.floorY * 0.7);
           pet.behaviour.enter('hover');
@@ -136,8 +141,11 @@ export class World {
 
       default:
         // Freshly added: drop in from above so the user sees where it landed.
+        // Which way it faces is a coin toss - every pet starting out facing
+        // right is what made a screenful of them all drift the same way.
         pet.x = randomFloat(this.width * 0.2, this.width * 0.8);
         pet.y = -pet.height;
+        pet.facing = chance(0.5) ? 1 : -1;
         pet.behaviour.enter('fall');
         break;
     }
@@ -233,9 +241,10 @@ export class World {
     try {
       const result = await this.api.handoff({
         instanceId: pet.instanceId,
-        // Nudge the reported position just past the edge so the main process
-        // looks at the neighbouring monitor, not this one.
-        x: pet.x + (pet.facing > 0 ? 2 : -2),
+        // The pet stops half its own width short of the edge, so the position
+        // reported here is pushed past it: the main process has to look at the
+        // neighbouring monitor, not this one.
+        x: pet.x + (pet.facing > 0 ? pet.width * 0.5 + 4 : -(pet.width * 0.5 + 4)),
         y: pet.y,
         vx: pet.vx,
         vy: pet.vy,
@@ -252,8 +261,8 @@ export class World {
       console.error('[toon] handoff failed:', error);
     }
 
-    // Stay on this monitor: turn around and step back inside.
-    pet.facing *= -1;
+    // Staying on this monitor. Turning round is the `edge` state's job - it
+    // waits for this answer, has a look over the side and then walks back.
     pet.x = Math.min(Math.max(pet.x, 1), this.width - 1);
     pet.exitPending = false;
   }
@@ -282,7 +291,7 @@ export class World {
     if (this.encounterTimer > 0) return;
     this.encounterTimer = randomFloat(ENCOUNTER_INTERVAL.min, ENCOUNTER_INTERVAL.max);
 
-    const pair = findPair(this.pets, this.width * 0.55);
+    const pair = findPair(this.pets, this.width * 0.35);
     if (!pair) return;
 
     const [a, b] = pair;

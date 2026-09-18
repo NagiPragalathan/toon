@@ -2,7 +2,7 @@ import { Animator } from '../core/animator.js';
 import { Behaviour } from './behaviour.js';
 import { FRAME } from './tuning.js';
 import { SURFACES } from './surfaces.js';
-import { drawSilk, silkBounds, silkKey } from './silk.js';
+import { drawSilk, silkBounds, silkKey, updateSilk } from './silk.js';
 
 /** Extra pixels around a sprite when working out what to repaint. */
 const REPAINT_PADDING = 3;
@@ -57,6 +57,8 @@ export class Pet {
     this.cornerTurns = 0;
     /** Set while the pet is deliberately going round the edges. */
     this.touring = false;
+    /** Swings taken on the current web-slinging run. */
+    this.webSwings = 0;
 
     this.animator = new Animator(pack.animations);
     this.behaviour = new Behaviour(this);
@@ -104,6 +106,9 @@ export class Pet {
     // A fight drives its two pets directly; their own behaviour steps aside.
     if (!this.frozen) this.behaviour.update(dt);
     this.animator.update(dt);
+
+    // The rope has its own physics and keeps swinging whatever the pet does.
+    if (this.silk) updateSilk(this, dt);
 
     // Ease any squash back out.
     if (this.squashX !== 1 || this.squashY !== 1) {

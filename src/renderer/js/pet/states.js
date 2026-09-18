@@ -1,8 +1,16 @@
 import { randomFloat, randomInt, weightedPick, chance } from '../util/random.js';
 import { applyBallistics } from './physics.js';
 import { PHYSICS } from './tuning.js';
-import { SURFACES, stickToSurface, pastEnd, nextSurface, enterSurface } from './surfaces.js';
-import { trailSilk, anchorSilkAt, hangSilk, cutSilk } from './silk.js';
+import {
+  SURFACES,
+  stickToSurface,
+  progressAlong,
+  pastEnd,
+  nextSurface,
+  enterSurface,
+  edgeMargin,
+} from './surfaces.js';
+import { trailSilk, anchorSilkAt, hangSilk, cutSilk, ropeSpan } from './silk.js';
 
 /**
  * The pet's behaviour, one object per state.
@@ -19,6 +27,13 @@ import { trailSilk, anchorSilkAt, hangSilk, cutSilk } from './silk.js';
  *   flyer    ignores gravity and drifts wherever it likes
  */
 
+/**
+ * How close another pet has to be, as a share of this pet's width, before it
+ * is "in the way". Walking through each other is what made a screenful of
+ * pets look like one pile.
+ */
+const PERSONAL_SPACE = 1.15;
+
 /** How long a pet stays in a state, in seconds, before reconsidering. */
 const DURATIONS = {
   idle: [1.2, 4.5],
@@ -34,6 +49,43 @@ const DURATIONS = {
 /** How fast a climber lets itself down its thread, in pixels a second. */
 const ABSEIL_SPEED = 150;
 
+/** The push-off of a jump, in pixels a second: sideways, then upwards. */
+const LEAP = { x: 320, y: -540 };
+
+/**
+ * Gravity for jumping and swinging.
+ *
+ * Lower than the gravity a thrown pet falls under: a swing under 2000 px/s^2
+ * is over before the eye follows it, and the whole point of this is the arc.
+ */
+const AIR_GRAVITY = 1100;
+
+/**
+ * The web.
+ *
+ * `maxRope` is the important one. A web anchored on the ceiling from down on
+ * the floor would be as long as the screen, and a pendulum that long is
+ * indistinguishable from falling - so a web is only shot when there is
+ * something within reach, which is why a spider climbs before it swings.
+ */
+const WEB = {
+  reachMin: 170,
+  reachMax: 380,
+  maxRope: 760,
+  minRise: 110,
+  minRope: 150,
+  reelSpeed: 260,
+};
+
+/** How much a swing is pumped at the bottom of its arc, in px/s^2. */
+const PUMP = 420;
+
+/** The fastest a swing is allowed to get, in pixels a second. */
+const MAX_SWING_SPEED = 900;
+
+/** Swings in one run before it comes down and walks again. */
+const SWINGS_PER_RUN = [2, 4];
+
 /** A pause at each corner, long enough to read as "it stopped to look". */
 const CORNER_PAUSE = 0.35;
 
@@ -41,7 +93,17 @@ const CORNER_PAUSE = 0.35;
 const NEXT_ACTIVITY = {
   ground: { walk: 6, run: 2, sit: 3, sleep: 1.2, greet: 0.5, dance: 0.6 },
   // A climber would rather be going round the edges than standing about.
-  climber: { patrol: 7, walk: 3, run: 2, dangle: 3.5, sit: 1.2, sleep: 0.7, greet: 0.4, dance: 0.5 },
+  climber: {
+    patrol: 6,
+    leap: 5,
+    walk: 2.5,
+    run: 1.5,
+    dangle: 3,
+    sit: 1,
+    sleep: 0.6,
+    greet: 0.4,
+    dance: 0.5,
+  },
   flyer: { fly: 7, dart: 2.5, hover: 1.5, perch: 1.2, greet: 0.4, dance: 0.5 },
 };
 
@@ -65,6 +127,10 @@ function pickActivity(pet) {
 
   // Nothing to hang from down on the floor: go up the wall first.
   if (choice === 'dangle' && pet.surface === 'floor') return 'patrol';
+  // A jump is for swinging, and a web needs something within reach above:
+  // from the floor in the middle of a big screen there is nothing, so it goes
+  // up the wall first and leaps from there.
+  if (choice === 'leap' && (pet.surface === 'floor' || pet.world.floorY < 240)) return 'patrol';
   return choice;
 }
 
@@ -91,6 +157,36 @@ export const STATES = {
     },
   },
 
+  /**
+   * It has run out of floor.
+   *
+   * Rather than stopping dead against an invisible wall, the pet stands at the
+   * edge, has a look over it while the main process decides whether there is
+   * another monitor to step onto, and then turns round and walks back.
+   */
+  edge: {
+    animation: 'idle',
+    enter(pet, machine) {
+      pet.vx = 0;
+      pet.vy = 0;
+      machine.timer = randomFloat(0.4, 1.3) / pet.world.settings.speed;
+    },
+    update(pet, dt, machine) {
+      // Waiting to hear about the monitor next door; it may yet walk on.
+      if (pet.exitPending) return null;
+
+      machine.timer -= dt;
+      if (machine.timer > 0) return null;
+
+      // Turn round and carry on along the same surface. The flag stops the
+      // next walk from immediately turning it back towards the edge.
+      pet.facing *= -1;
+      pet.justTurned = true;
+      if (chance(0.15)) return 'sit';
+      return chance(0.3) ? 'run' : 'walk';
+    },
+  },
+
   /** Standing around, deciding what to do next. */
   idle: {
     animation: 'idle',
@@ -110,8 +206,7 @@ export const STATES = {
     animation: 'walk',
     enter(pet, machine) {
       machine.timer = duration('walk', pet);
-      // Usually carry on the way it was already looking.
-      if (chance(0.35)) pet.facing *= -1;
+      chooseDirection(pet);
     },
     update(pet, dt, machine) {
       machine.timer -= dt;
@@ -123,7 +218,7 @@ export const STATES = {
     animation: 'run',
     enter(pet, machine) {
       machine.timer = duration('run', pet);
-      if (chance(0.5)) pet.facing *= -1;
+      chooseDirection(pet, 0.5);
     },
     update(pet, dt, machine) {
       machine.timer -= dt;
@@ -275,6 +370,118 @@ export const STATES = {
   },
 
   /**
+   * A jump. It pushes off whatever it is standing on and flies, and while it
+   * is in the air it looks for something above to shoot a web at - which is
+   * where a swing comes from.
+   */
+  leap: {
+    animation: 'fall',
+    enter(pet, machine) {
+      cutSilk(pet);
+
+      // Which way to push has to be read before the pet leaves the surface.
+      const from = pet.surface;
+
+      // A fresh run: decide how many swings it is going to take.
+      if (!pet.webSwings) pet.webAllowance = randomInt(...SWINGS_PER_RUN);
+
+      pet.surface = 'floor'; // in the air, the right way up
+      pet.bank = 0;
+      machine.timer = 0;
+
+      // Let go of a web and it carries on at whatever speed the swing gave
+      // it; jump off a wall and it gets a push instead.
+      if (machine.released) {
+        machine.released = false;
+        pet.face(pet.vx);
+        return;
+      }
+
+      const away = pushOff(pet, from);
+      pet.vx = away.x;
+      pet.vy = away.y;
+      pet.face(pet.vx);
+
+      // Push clear of whatever it just let go of, or it would "land" on it
+      // again on the very next frame.
+      const speed = Math.hypot(away.x, away.y) || 1;
+      pet.x += (away.x / speed) * 8;
+      pet.y += (away.y / speed) * 8;
+    },
+    update(pet, dt, machine) {
+      machine.timer += dt;
+
+      pet.vy += AIR_GRAVITY * dt;
+      pet.x += pet.vx * dt;
+      pet.y += pet.vy * dt;
+
+      // A web goes out on the way down, the way a swing actually works.
+      const descending = pet.vy > 60 || machine.timer > 0.8;
+      if (machine.timer > 0.12 && descending && pet.webSwings < pet.webAllowance) {
+        const anchor = webAnchor(pet);
+        if (anchor) {
+          hangSilk(pet, anchor.x, anchor.y, anchor.length);
+          return 'swing';
+        }
+      }
+
+      // Ignore the surface it has just left for a moment.
+      if (machine.timer > 0.12 && landed(pet)) {
+        pet.webSwings = 0;
+        pet.bank = 0;
+        return chance(0.7) ? 'patrol' : restState(pet);
+      }
+
+      // Never fall for ever if the screen is an odd shape.
+      return machine.timer > 6 ? 'fall' : null;
+    },
+  },
+
+  /**
+   * Swinging on a web: a pendulum, pumped at the bottom of the arc the way a
+   * child pumps a swing, and let go of near the top so the pet is thrown
+   * forwards into the next jump.
+   */
+  swing: {
+    animation: 'grabbed',
+    enter(pet, machine) {
+      machine.timer = 0;
+      pet.surface = 'floor';
+      pet.webSwings += 1;
+    },
+    update(pet, dt, machine) {
+      machine.timer += dt;
+
+      const anchor = pet.silk?.anchor;
+      if (!anchor) return 'leap';
+
+      swingOnRope(pet, dt, anchor, pet.silk.rope.length);
+      pumpSwing(pet, dt, anchor);
+      hangFromRope(pet, anchor);
+      pet.face(pet.vx);
+
+      if (landed(pet)) {
+        cutSilk(pet);
+        pet.webSwings = 0;
+        pet.bank = 0;
+        return restState(pet);
+      }
+
+      // Let go near the top of the forward arc, so it is thrown up and on -
+      // but only once it has actually been round the bottom.
+      const rising = pet.vy < -40;
+      const angle = Math.abs(Math.atan2(pet.x - anchor.x, Math.max(1, pet.y - anchor.y)));
+      if ((machine.timer > 0.45 && rising && angle > 0.5) || machine.timer > 6) {
+        cutSilk(pet);
+        machine.released = true;
+        return 'leap';
+      }
+
+      return null;
+    },
+  },
+
+  /**
    * Lowering itself on a thread, swinging there for a while, then climbing
    * back up to the wall or ceiling it set off from.
    */
@@ -292,43 +499,36 @@ export const STATES = {
 
       // However it was clinging, it hangs the right way up on the thread.
       pet.surface = 'floor';
-      pet.vx = 0;
+      pet.vx = randomFloat(-40, 40); // a nudge, so the rope swings for real
       pet.vy = 0;
-      hangSilk(pet, pet.x, pet.y);
+      hangSilk(pet, pet.x, pet.y, 12);
     },
     update(pet, dt, machine) {
       const anchor = machine.anchor;
       const speed = ABSEIL_SPEED * pet.world.settings.speed;
 
       if (machine.phase === 'down') {
-        pet.y = Math.min(anchor.y + machine.depth, pet.y + speed * dt);
-        pet.vy = speed;
-        if (pet.y >= anchor.y + machine.depth - 0.5) machine.phase = 'hang';
-        return null;
-      }
-
-      if (machine.phase === 'hang') {
+        // Letting the web out: the rope, not the pet, decides where it ends up.
+        pet.silk.rope.setLength(Math.min(machine.depth, pet.silk.rope.length + speed * dt));
+        if (pet.silk.rope.length >= machine.depth - 0.5) machine.phase = 'hang';
+      } else if (machine.phase === 'hang') {
         machine.timer -= dt;
-        pet.silk.sway += dt * 1.7;
-
-        // A slow pendulum on the end of the thread, and a little bob with it.
-        const swing = Math.sin(pet.silk.sway) * Math.min(30, machine.depth * 0.14);
-        pet.x = anchor.x + swing;
-        pet.y = anchor.y + machine.depth + Math.cos(pet.silk.sway * 0.8) * 4;
-        pet.vx = 0;
-        pet.vy = 0;
-
         if (machine.timer <= 0) machine.phase = 'up';
-        return null;
+      } else {
+        // Climbing back up the thread it came down.
+        pet.silk.rope.setLength(Math.max(8, pet.silk.rope.length - speed * 1.2 * dt));
       }
 
-      // Climbing back up the thread it came down.
-      pet.x += (anchor.x - pet.x) * Math.min(1, dt * 6);
-      pet.y = Math.max(anchor.y, pet.y - speed * 1.2 * dt);
-      pet.vy = -speed;
-      if (pet.y > anchor.y + 0.5) return null;
+      // Hanging is the same physics as swinging, with nothing pumping it: it
+      // falls, the rope stops it, and it swings itself out.
+      swingOnRope(pet, dt, anchor, pet.silk.rope.length);
+      hangFromRope(pet, anchor);
+
+      if (machine.phase !== 'up' || pet.silk.rope.length > 10) return null;
 
       pet.x = anchor.x;
+      pet.y = anchor.y;
+      pet.bank = 0;
       pet.surface = machine.from;
       stickToSurface(pet, pet.world);
       cutSilk(pet);
@@ -360,6 +560,7 @@ export const STATES = {
       pet.vy = (anchor.y - pet.y) * 2.2 + bob;
       pet.x += pet.vx * dt;
       pet.y += pet.vy * dt;
+      keepInside(pet);
       applyFlightPose(pet, dt);
 
       if (machine.timer > 0) return null;
@@ -434,6 +635,16 @@ function travel(pet, dt, baseSpeed, timedOut) {
   pet.y += pet.vy * dt;
   stickToSurface(pet, pet.world);
 
+  // Somebody in the way: stop short and go the other way rather than walking
+  // through them. Pets that want to meet do it through encounter.js.
+  if (!pet.touring && crowdedAhead(pet)) {
+    pet.vx = 0;
+    pet.vy = 0;
+    pet.facing *= -1;
+    pet.justTurned = true;
+    return chance(0.3) ? restState(pet) : null;
+  }
+
   // A climber lays silk behind it while it is anywhere but the floor, and
   // all the way round while it is touring the corners.
   if (pet.movement === 'climber') {
@@ -452,11 +663,270 @@ function travel(pet, dt, baseSpeed, timedOut) {
 }
 
 /**
+ * Which way to set off walking.
+ *
+ * Near the end of a surface it heads back towards the middle; in open space it
+ * mostly carries on the way it was looking. Without the first rule a pet that
+ * reaches the right-hand edge spends the rest of the day bumping into it.
+ */
+function chooseDirection(pet, flipChance = 0.35) {
+  // It has just turned round at an edge, or stepped out of someone's way.
+  if (pet.justTurned) {
+    pet.justTurned = false;
+    return;
+  }
+
+  const surface = SURFACES[pet.surface] ?? SURFACES.floor;
+  const { value, max } = progressAlong(pet, pet.world);
+  const along = surface.axis === 'x' ? surface.tangent[0] : surface.tangent[1];
+  const position = value / Math.max(1, max);
+
+  // 1 = towards the far end, -1 = back the way it came.
+  const inward = position < 0.18 ? 1 : position > 0.82 ? -1 : 0;
+  if (inward !== 0 && chance(0.85)) {
+    pet.facing = inward * along;
+    return;
+  }
+
+  if (chance(flipChance)) pet.facing *= -1;
+}
+
+/**
+ * Is another pet standing right where this one is about to walk?
+ *
+ * Only pets on the same surface count: a spider on the ceiling is no obstacle
+ * to a cat on the floor.
+ */
+function crowdedAhead(pet) {
+  const surface = SURFACES[pet.surface] ?? SURFACES.floor;
+  const horizontal = surface.axis === 'x';
+  const reach = pet.width * PERSONAL_SPACE;
+
+  const others = pet.world.pets?.values?.() ?? [];
+  for (const other of others) {
+    if (other === pet || other.surface !== pet.surface) continue;
+    if (other.state === 'grabbed' || other.frozen) continue;
+
+    const ahead = horizontal ? other.x - pet.x : other.y - pet.y;
+    const aside = horizontal ? other.y - pet.y : other.x - pet.x;
+    const direction = horizontal ? surface.tangent[0] : surface.tangent[1];
+
+    if (Math.abs(aside) > pet.height * 0.7) continue;
+    if (ahead * direction * pet.facing <= 0) continue; // behind it
+    if (Math.abs(ahead) < reach) return true;
+  }
+
+  return false;
+}
+
+/**
+ * Which way a jump pushes off: away from the surface it was standing on, and
+ * forwards, so a spider leaves a wall sideways and the floor upwards.
+ */
+function pushOff(pet, from) {
+  const speed = pet.world.settings.speed;
+
+  switch (from) {
+    case 'left':
+      return { x: LEAP.x * speed, y: LEAP.y * 0.6 * speed };
+    case 'right':
+      return { x: -LEAP.x * speed, y: LEAP.y * 0.6 * speed };
+    case 'ceiling':
+      return { x: LEAP.x * pet.facing * speed, y: -LEAP.y * 0.25 * speed };
+    default:
+      return { x: LEAP.x * pet.facing * speed, y: LEAP.y * speed };
+  }
+}
+
+/**
+ * Somewhere above and ahead to stick a web to. The ceiling is the usual
+ * answer; close to a wall, the wall ahead is better, which is what makes the
+ * pet swing round a corner instead of into it.
+ *
+ * @returns {{x: number, y: number}|null} null when there is nothing worth hitting
+ */
+function webAnchor(pet) {
+  const world = pet.world;
+  const heading = pet.vx >= 0 ? 1 : -1;
+  const reach = randomFloat(WEB.reachMin, WEB.reachMax);
+
+  const candidates = [
+    // The ceiling ahead: the usual swing.
+    { x: Math.min(world.width - 6, Math.max(6, pet.x + heading * reach)), y: 4 },
+    // The wall ahead, which is what carries it round a corner.
+    { x: heading > 0 ? world.width - 4 : 4, y: Math.max(4, pet.y - reach) },
+  ];
+
+  // Long ropes are fine - a swing is slow and wide - but the arc has to stay
+  // off the floor, and the web must not yank the pet across the screen.
+  const maxRope = Math.min(WEB.maxRope, world.floorY * 0.85);
+
+  for (const anchor of candidates) {
+    const rise = pet.y - anchor.y;
+    const span = Math.hypot(anchor.x - pet.x, rise);
+    const clearance = world.floorY - anchor.y - 80;
+    const length = Math.min(span, clearance, maxRope);
+
+    if (rise < WEB.minRise) continue;
+    if (Math.abs(anchor.x - pet.x) < 50) continue;
+    if (length < WEB.minRope) continue;
+    // Anything more than a short tug looks like teleporting.
+    if (span - length > 140) continue;
+
+    return { x: anchor.x, y: anchor.y, length };
+  }
+
+  return null;
+}
+
+/**
+ * One step of a pendulum on a rope: gravity, then the rope refusing to
+ * stretch. Shared by swinging and hanging.
+ */
+function swingOnRope(pet, dt, anchor, length) {
+  pet.vy += AIR_GRAVITY * dt;
+  pet.x += pet.vx * dt;
+  pet.y += pet.vy * dt;
+
+  const tip = { x: pet.x, y: pet.y - pet.height * 0.92 };
+  const dx = tip.x - anchor.x;
+  const dy = tip.y - anchor.y;
+  const distance = Math.hypot(dx, dy) || 0.0001;
+  if (distance <= length) return;
+
+  const nx = dx / distance;
+  const ny = dy / distance;
+  pet.x -= (distance - length) * nx;
+  pet.y -= (distance - length) * ny;
+
+  const radial = pet.vx * nx + pet.vy * ny;
+  if (radial > 0) {
+    pet.vx -= radial * nx;
+    pet.vy -= radial * ny;
+  }
+
+  // A little friction, or it would swing for ever.
+  pet.vx *= 0.999;
+  pet.vy *= 0.999;
+
+  const speed = Math.hypot(pet.vx, pet.vy);
+  if (speed > MAX_SWING_SPEED) {
+    pet.vx *= MAX_SWING_SPEED / speed;
+    pet.vy *= MAX_SWING_SPEED / speed;
+  }
+}
+
+/**
+ * Keep a flying pet inside the screen.
+ *
+ * Clamping it against the edge looks like an insect against a window; turning
+ * its speed back instead makes it bank away, which is what a real one does.
+ */
+function keepInside(pet) {
+  const world = pet.world;
+  const side = Math.max(10, (pet.width ?? 0) * 0.5);
+  const top = Math.max(8, (pet.height ?? 0) * 0.4);
+
+  if (pet.x < side) {
+    pet.x = side;
+    pet.vx = Math.abs(pet.vx) * 0.6 + 20;
+  } else if (pet.x > world.width - side) {
+    pet.x = world.width - side;
+    pet.vx = -Math.abs(pet.vx) * 0.6 - 20;
+  }
+
+  if (pet.y < top) {
+    pet.y = top;
+    pet.vy = Math.abs(pet.vy) * 0.6 + 20;
+  } else if (pet.y > world.floorY) {
+    // The floor is where a flyer perches, so it stops there rather than
+    // bouncing off it.
+    pet.y = world.floorY;
+    if (pet.vy > 0) pet.vy = 0;
+  }
+}
+
+/**
+ * The push along the arc that makes a swing build instead of dying out - the
+ * same thing a child does with their legs. Strongest at the bottom, where it
+ * does the most good, and the web is reeled in a little on the way up.
+ */
+function pumpSwing(pet, dt, anchor) {
+  const rope = pet.silk?.rope;
+  if (!rope) return;
+
+  const dx = pet.x - anchor.x;
+  const dy = pet.y - anchor.y;
+  const distance = Math.hypot(dx, dy) || 0.0001;
+
+  // Only while the rope is taut: a slack web pulls on nothing.
+  if (distance < rope.length - 4) return;
+
+  const nx = dx / distance;
+  const ny = dy / distance;
+  const tangent = { x: -ny, y: nx };
+  const heading = Math.sign(pet.vx * tangent.x + pet.vy * tangent.y) || 1;
+  const lowness = Math.max(0, ny); // 1 directly below the anchor, 0 level with it
+
+  pet.vx += tangent.x * heading * PUMP * lowness * dt;
+  pet.vy += tangent.y * heading * PUMP * lowness * dt;
+
+  // Reel the web in, fastest while rising: that is what lifts a swing into
+  // the next one instead of letting it die at the bottom of the arc.
+  if (rope.length > WEB.minRope) {
+    rope.setLength(rope.length - WEB.reelSpeed * (pet.vy < 0 ? 1 : 0.35) * dt);
+  }
+}
+
+/** Turn the pet so it hangs along its rope rather than bolt upright. */
+function hangFromRope(pet, anchor) {
+  const dx = pet.x - anchor.x;
+  const dy = Math.max(1, pet.y - anchor.y);
+  pet.bank = Math.atan2(-dx, dy);
+}
+
+/**
+ * Has the pet reached something it can hold on to? A climber sticks to
+ * whichever edge it touched; anything else only lands on the floor.
+ */
+function landed(pet) {
+  const world = pet.world;
+
+  if (pet.y >= world.floorY) {
+    pet.y = world.floorY;
+    enterSurface(pet, world, 'floor');
+    return true;
+  }
+  if (pet.movement !== 'climber') return false;
+
+  if (pet.x <= 0) {
+    enterSurface(pet, world, 'left');
+    return true;
+  }
+  if (pet.x >= world.width) {
+    enterSurface(pet, world, 'right');
+    return true;
+  }
+  if (pet.y <= 0) {
+    enterSurface(pet, world, 'ceiling');
+    return true;
+  }
+  return false;
+}
+
+/**
  * The pet has run out of surface. A climber carries on round the corner; a
  * ground pet asks whether there is another monitor to step onto, and turns
  * round if there is not.
  */
 function leaveEdge(pet) {
+  // Stop with the whole animal on the screen, whatever happens next.
+  const margin = edgeMargin(pet);
+  const world = pet.world;
+  pet.x = Math.min(Math.max(pet.x, margin), world.width - margin);
+  pet.y = Math.min(Math.max(pet.y, margin), world.floorY);
+  stickToSurface(pet, world);
+
   if (pet.movement === 'climber') {
     // From the floor it will sometimes rather wander onto another monitor -
     // but never in the middle of a lap of this one.
@@ -471,8 +941,9 @@ function leaveEdge(pet) {
     }
   }
 
+  // Ask about the monitor next door, then wait at the edge for the answer.
   pet.world.requestExit(pet);
-  return null;
+  return 'edge';
 }
 
 /**
@@ -574,6 +1045,7 @@ function steer(pet, dt, target, baseSpeed, arrived) {
   flutteredVelocity(pet, dt, dx / distance, dy / distance, speed);
   pet.x += pet.vx * dt;
   pet.y += pet.vy * dt;
+  keepInside(pet);
   applyFlightPose(pet, dt);
 
   // Only turn round on a decisive sideways move, so the flutter does not make

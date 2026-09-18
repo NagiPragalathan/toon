@@ -65,10 +65,12 @@ They square up, trade half a dozen hits, and the winner dances.
 say hello, dance together, or chase each other along the floor - and a flyer
 will circle whoever it finds.
 
-**The spider does laps.** A climbing pet walks the whole edge of the screen -
-floor, up the wall, across the ceiling, down the other side - pausing at each
-corner, paying out a thread of silk behind it, and every so often lowering
-itself down the thread to hang and swing in mid-air before climbing back up.
+**The spider swings.** A climbing pet walks the whole edge of the screen -
+floor, up the wall, across the ceiling, down the other side - paying out silk
+behind it. Then it jumps, shoots a web at the ceiling on the way down, and
+swings: a real rope that sags and whips, a pendulum that it pumps at the bottom
+of the arc and reels in on the way up, and a release at the top that throws it
+into the next swing. Two to four swings and it lands somewhere and walks off.
 
 ## Making your own pet
 

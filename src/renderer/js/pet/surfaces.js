@@ -68,10 +68,24 @@ export function progressAlong(pet, world) {
   };
 }
 
-/** True when the pet has walked off the end of the surface it is on. */
+/**
+ * How close to the end of a surface a pet may get.
+ *
+ * Half its own width: the position is the point it stands on, so walking to
+ * the very edge would leave half the animal hanging off the screen, which
+ * reads as a pet trying to escape rather than one that has run out of floor.
+ */
+export function edgeMargin(pet) {
+  const surface = SURFACES[pet.surface] ?? SURFACES.floor;
+  const size = (surface.axis === 'x' ? pet.width : pet.height) ?? 0;
+  return Math.max(6, size * 0.5);
+}
+
+/** True when the pet has reached the end of the surface it is on. */
 export function pastEnd(pet, world) {
   const { value, max, direction } = progressAlong(pet, world);
-  return direction > 0 ? value >= max : value <= 0;
+  const margin = edgeMargin(pet);
+  return direction > 0 ? value >= max - margin : value <= margin;
 }
 
 /** The surface a pet walks onto when it runs off the end of this one. */
@@ -89,6 +103,10 @@ export function nextSurface(surface, facing) {
 export function enterSurface(pet, world, surface) {
   pet.surface = surface;
   stickToSurface(pet, world);
-  pet.x = Math.min(Math.max(pet.x, 0), world.width);
-  pet.y = Math.min(Math.max(pet.y, 0), world.floorY);
+
+  // Keep the whole sprite on the screen as it comes round the corner.
+  const margin = edgeMargin(pet);
+  pet.x = Math.min(Math.max(pet.x, margin), world.width - margin);
+  pet.y = Math.min(Math.max(pet.y, margin), world.floorY - margin);
+  stickToSurface(pet, world);
 }

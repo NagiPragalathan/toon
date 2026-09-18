@@ -13,8 +13,10 @@ what each thing does, and where it ends up on disk.
 | Drag and release | picks it up and throws it - it falls, bounces, and never leaves the screen |
 | Right-click | a menu for that one pet |
 | Hover | the pet stops what it is doing and looks at your cursor, so it is easy to grab |
-| Leave them alone | pets that wander near each other say hello, dance, chase, or (for a flyer) circle the other one |
-| Watch a climber | it laps the screen corner by corner on a thread of silk, and hangs off it to swing in mid-air |
+| Leave them alone | pets that wander near each other say hello, dance, chase, or (for a flyer) circle the other one - every half-minute or so, not constantly |
+| Add several | they spread out: each starts off in its own direction, heads back towards the middle when it reaches a side, and steps around anyone in its way rather than through them |
+| Let one reach the side | it stops with all of itself still on screen, looks over the edge, then turns round - or walks onto your next monitor if there is one |
+| Watch a climber | it laps the screen corner by corner on a thread of silk, then jumps, webs the ceiling and swings across on a rope that really sags and swings |
 
 ## The control panel
 
