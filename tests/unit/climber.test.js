@@ -62,69 +62,23 @@ test('a patrolling climber works its way round every surface', async () => {
   assert.ok(pet.cornerTurns >= 3, `expected at least three corners, turned ${pet.cornerTurns}`);
 });
 
-test('it pays out a thread while it is off the floor, and drops it on landing', async () => {
+test('no web while it is just walking the edges', async () => {
   const { Behaviour } = await load('pet/behaviour.js');
 
-  const pet = fakeClimber({ x: 300, y: 150 });
+  const pet = fakeClimber({ x: 150, y: 150 });
   const behaviour = new Behaviour(pet);
-  // The constructor starts every pet falling, which lands it on the floor.
   pet.surface = 'right';
+  pet.x = 300;
   behaviour.enter('patrol');
 
-  behaviour.update(1 / 60);
-  assert.equal(pet.silk?.mode, 'drag', 'a climber on a wall trails silk');
-  assert.ok(pet.silk.points.length >= 1);
-
-  // Off the tour and back on the floor, there is nothing to hang from.
-  behaviour.enter('walk');
-  pet.surface = 'floor';
-  pet.x = 150;
-  pet.y = pet.world.floorY;
-  behaviour.update(1 / 60);
-  assert.equal(pet.silk, null, 'the thread is dropped once it is walking the floor');
-});
-
-test('the thread is trimmed instead of stretching across the screen', async () => {
-  const { trailSilk, silkPath } = await load('pet/silk.js');
-
-  const pet = fakeClimber({ surface: 'ceiling', x: 0, y: 0 });
-  trailSilk(pet);
-
-  // Walk it a long way along the ceiling, one step at a time.
-  for (let x = 0; x <= 2000; x += 20) {
-    pet.x = x;
-    trailSilk(pet);
+  for (let i = 0; i < 600; i += 1) {
+    if (behaviour.name !== 'patrol') behaviour.enter('patrol');
+    behaviour.update(1 / 60);
+    // A web only belongs to the states that use one, and this is not one.
+    if (behaviour.name === 'patrol') {
+      assert.ok(!pet.silk, 'a walking spider is not trailing silk behind it');
+    }
   }
-
-  const path = silkPath(pet);
-  let length = 0;
-  for (let i = 0; i < path.length - 1; i += 1) {
-    length += Math.hypot(path[i + 1].x - path[i].x, path[i + 1].y - path[i].y);
-  }
-
-  assert.ok(length <= 261, `the drawn thread should stay short, was ${length}`);
-  assert.ok(length > 200, 'but it should still be a visible trail');
-});
-
-test('turning a corner pins the thread to it', async () => {
-  const { trailSilk, anchorSilkAt, silkPath } = await load('pet/silk.js');
-
-  const pet = fakeClimber({ surface: 'floor', x: 100, y: 200 });
-  trailSilk(pet);
-  pet.x = 300;
-  trailSilk(pet);
-
-  // Round the bottom-right corner and up the wall.
-  anchorSilkAt(pet, 300, 200);
-  pet.surface = 'right';
-  pet.y = 120;
-  trailSilk(pet);
-
-  const path = silkPath(pet);
-  assert.ok(
-    path.some((point) => Math.round(point.x) === 300 && Math.round(point.y) === 200),
-    'the corner itself should be one of the points, so the thread follows the edges',
-  );
 });
 
 test('a dangling climber goes down the thread and climbs back onto its surface', async () => {

@@ -163,17 +163,15 @@ The `patrol` state turns that into a lap: it keeps the pet going round corner
 after corner - refusing the usual invitation to wander onto another monitor
 while it does - with a beat at each one.
 
-### The thread, and swinging on it
+### The web, and swinging on it
 
-[`silk.js`](../src/renderer/js/pet/silk.js) has two kinds of silk. The
-**dragline** is a path of points ending at the pet: a climber pays one out
-whenever it is off the floor and pins it to each corner it turns. It is trimmed
-to a couple of hundred pixels on purpose - the renderer repaints only the
-rectangles that changed, and a thread running right round the screen would mean
-repainting the whole screen every frame.
+A web exists only while a pet is using one - swinging across the screen, or
+lowered down one to hang. A climber walking the edges has none. (It used to
+trail silk behind it everywhere it went, which made the screen look like a
+cobweb and meant repainting a line right across it on every frame.)
 
-The **rope** ([`rope.js`](../src/renderer/js/pet/rope.js)) is simulated rather
-than drawn: twelve points, Verlet integration, distance constraints solved five
+The rope ([`rope.js`](../src/renderer/js/pet/rope.js)) is simulated rather than
+drawn: twelve points, Verlet integration, distance constraints solved five
 times a frame, both ends pinned. It sags under its own weight, whips when the
 spider changes direction and settles on its own, which is the difference
 between a rope and a line between two points.

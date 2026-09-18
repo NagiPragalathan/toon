@@ -16,7 +16,7 @@ what each thing does, and where it ends up on disk.
 | Leave them alone | pets that wander near each other say hello, dance, chase, or (for a flyer) circle the other one - every half-minute or so, not constantly |
 | Add several | they spread out: each starts off in its own direction, heads back towards the middle when it reaches a side, and steps around anyone in its way rather than through them |
 | Let one reach the side | it stops with all of itself still on screen, looks over the edge, then turns round - or walks onto your next monitor if there is one |
-| Watch a climber | it laps the screen corner by corner on a thread of silk, then jumps, webs the ceiling and swings across on a rope that really sags and swings |
+| Watch a climber | it laps the screen corner by corner, then jumps, webs the ceiling and swings across on a rope that really sags and swings - the web is only there while it is being used |
 
 ## The control panel
 

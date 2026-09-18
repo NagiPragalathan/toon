@@ -141,8 +141,8 @@ of the screen, round the top and back down the other side. A flyer ignores
 gravity, drifts between points with a fluttering wander, and catches itself in
 mid-air if you throw it.
 
-A `climber` also laps the screen on a thread of silk and hangs off it, which
-uses the `grabbed` row for the hanging pose - so it is worth drawing that row
+A `climber` also laps the screen, and hangs and swings from a web, which uses
+the `grabbed` row for the hanging pose - so it is worth drawing that row
 properly for a climbing character.
 
 When you generate art, match the kind to the mode: `--kind climber` with

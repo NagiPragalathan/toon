@@ -10,7 +10,7 @@ import {
   enterSurface,
   edgeMargin,
 } from './surfaces.js';
-import { trailSilk, anchorSilkAt, hangSilk, cutSilk, ropeSpan } from './silk.js';
+import { hangSilk, cutSilk } from './silk.js';
 
 /**
  * The pet's behaviour, one object per state.
@@ -339,7 +339,6 @@ export const STATES = {
       // A safety net: whatever happens, it stops touring eventually.
       machine.timer = 90 / pet.world.settings.speed;
       pet.touring = true;
-      trailSilk(pet);
     },
     exit(pet) {
       pet.touring = false;
@@ -645,13 +644,6 @@ function travel(pet, dt, baseSpeed, timedOut) {
     return chance(0.3) ? restState(pet) : null;
   }
 
-  // A climber lays silk behind it while it is anywhere but the floor, and
-  // all the way round while it is touring the corners.
-  if (pet.movement === 'climber') {
-    if (pet.surface !== 'floor' || pet.touring) trailSilk(pet);
-    else cutSilk(pet);
-  }
-
   if (pastEnd(pet, pet.world)) return leaveEdge(pet);
 
   if (timedOut) return chance(0.2) ? 'sit' : restState(pet);
@@ -933,9 +925,6 @@ function leaveEdge(pet) {
     const preferNextMonitor = !pet.touring && pet.surface === 'floor' && chance(0.35);
     if (!preferNextMonitor) {
       enterSurface(pet, pet.world, nextSurface(pet.surface, pet.facing));
-      // Pin the thread to the corner, so it follows the walls round instead
-      // of cutting across the middle of the screen.
-      anchorSilkAt(pet, pet.x, pet.y);
       pet.cornerTurns = (pet.cornerTurns ?? 0) + 1;
       return null;
     }
