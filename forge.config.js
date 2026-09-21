@@ -24,12 +24,19 @@ module.exports = {
     // Sprite Studio is opened in the user's browser, so it has to sit next to
     // the app rather than inside the asar archive.
     extraResource: ['tools'],
-    // Keep development-only files out of the shipped bundle.
+    // Keep development-only files out of the shipped bundle. Anything not
+    // named here is packaged, so a new top-level folder that is not part of
+    // the app - the landing page, say - has to be added.
     ignore: [
       /^\/\.git/,
       /^\/docs/,
       /^\/tests/,
       /^\/out/,
+      // The landing page is its own project and brings its own node_modules;
+      // packaged it added a quarter of a gigabyte to the installer.
+      /^\/site/,
+      /^\/\.playwright-mcp/,
+      /^\/note\.txt$/,
       /\.md$/,
     ],
   },

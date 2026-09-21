@@ -24,6 +24,25 @@ function load(relative, tag = '') {
   return import(tag ? `${url}?${tag}` : url);
 }
 
+test('the landing page is not shipped inside the app', () => {
+  const forge = require(path.join(ROOT, 'forge.config.js'));
+  const ignore = forge.packagerConfig.ignore;
+
+  // Forge packages everything it is not told to ignore, so `site/` - a
+  // separate project with its own node_modules - quietly tripled the size of
+  // the installer until it was listed here.
+  const shipped = (file) => !ignore.some((pattern) => pattern.test(file));
+
+  assert.equal(shipped('/site/package.json'), false, 'the website is in the app bundle');
+  assert.equal(shipped('/site/node_modules/next/package.json'), false);
+  assert.equal(shipped('/.playwright-mcp/shot.png'), false);
+
+  // …while the app itself still is.
+  assert.equal(shipped('/src/index.js'), true);
+  assert.equal(shipped('/assets/pets/cat/sprite.png'), true);
+  assert.equal(shipped('/tools/sprite-studio.html'), true);
+});
+
 test('every pet on the page has the sheet it is drawn from', async () => {
   const { PETS } = await load('lib/pets.js');
 
