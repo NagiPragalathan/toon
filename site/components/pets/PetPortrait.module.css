@@ -1,0 +1,9 @@
+.portrait {
+  display: block;
+  padding-bottom: 7%;
+}
+
+/* Only one pose is ever in the document's flow. */
+.portrait [data-pose='party'] {
+  display: none;
+}

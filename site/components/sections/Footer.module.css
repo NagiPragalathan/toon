@@ -1,0 +1,97 @@
+.footer {
+  position: relative;
+  padding-bottom: 30px;
+  overflow: hidden;
+}
+
+.marquee {
+  margin-bottom: clamp(44px, 6vw, 72px);
+}
+
+.inner {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 18px 40px;
+  align-items: center;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.brand img {
+  border-radius: 11px;
+  box-shadow: var(--shadow-sm);
+}
+
+.brand strong {
+  display: block;
+  font-size: 1.24rem;
+  letter-spacing: -0.02em;
+}
+
+.version {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.56rem;
+  color: var(--ink-soft);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px 22px;
+  font-weight: 700;
+  font-size: 0.94rem;
+}
+
+.links a {
+  color: var(--ink-soft);
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.links a:hover {
+  color: var(--orange-deep);
+  text-decoration: underline wavy;
+  text-underline-offset: 4px;
+}
+
+.sign {
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+  font-size: 1.2rem;
+}
+
+/* The cat asleep on the bottom edge of the page. */
+.sleeper {
+  position: relative;
+  width: 100%;
+  margin-top: 26px;
+  display: grid;
+  justify-items: center;
+}
+
+.floor {
+  width: 100%;
+  height: 3px;
+  margin-top: -8px;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(63, 44, 23, 0.35) 0 14px,
+    transparent 14px 26px
+  );
+}
+
+@media (max-width: 720px) {
+  .inner {
+    grid-template-columns: 1fr;
+  }
+
+  .links {
+    justify-content: flex-start;
+  }
+}

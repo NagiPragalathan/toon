@@ -1,0 +1,26 @@
+.tape {
+  position: absolute;
+  z-index: 3;
+  width: var(--tape-width);
+  height: 30px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.28) 0 5px,
+      rgba(255, 255, 255, 0) 5px 11px
+    ),
+    var(--tape-color);
+  box-shadow: 0 3px 8px -4px rgba(63, 44, 23, 0.55);
+  rotate: var(--tape-angle);
+  /* Torn ends and a slightly wandering edge - tape is never cut straight. */
+  clip-path: polygon(
+    4% 0%,
+    100% 5%,
+    96% 32%,
+    100% 58%,
+    97% 100%,
+    1% 95%,
+    4% 66%,
+    0% 34%
+  );
+}

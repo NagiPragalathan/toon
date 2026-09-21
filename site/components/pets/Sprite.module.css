@@ -1,0 +1,23 @@
+.sprite {
+  display: block;
+  width: var(--cell);
+  height: var(--cell);
+  background-repeat: no-repeat;
+  /* The whole sheet, scaled so one cell is exactly --cell across. */
+  background-size: calc(var(--cell) * 8) calc(var(--cell) * 10);
+  animation-name: play;
+  animation-iteration-count: infinite;
+  /* `scale` is set inline when a pet faces left, so transforms stay free. */
+  transform-origin: center bottom;
+}
+
+/* One row of the sheet, a cell at a time. */
+@keyframes play {
+  from {
+    background-position-x: 0;
+  }
+
+  to {
+    background-position-x: calc(var(--cell) * -1 * var(--frames));
+  }
+}

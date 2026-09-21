@@ -144,6 +144,7 @@ The design and its trade-offs are written up in
 src/        the app (main process, preload bridges, overlay, panel, creator)
 assets/     the seven bundled sprite packs, cursors and icons
 tools/      Sprite Studio, the prompt writer, the packer, the art generator
+site/       the landing page people download it from (Next.js, on Vercel)
 tests/      unit tests (node --test)
 docs/       everything above, in detail
 ```
@@ -151,12 +152,26 @@ docs/       everything above, in detail
 ## Development
 
 ```bash
-npm test                        # 61 unit tests, no Electron needed
+npm test                        # unit tests, no Electron needed
 npm run assets                  # regenerate the placeholder art and icons
 TOON_LOG_LEVEL=debug npm start  # verbose logging, including renderer output
 ```
 
 See **[docs/](docs/README.md)** for the rest.
+
+## The download page
+
+`site/` is the landing page - a scrapbook of taped-down photos and sticky
+notes, with the app's own sprite sheets walking across it. It is a Next.js
+project of its own, deployed to Vercel with the root directory set to `site`.
+
+```bash
+cd site && npm install && npm run dev
+```
+
+Which installer each platform offers, and where those files are hosted, is one
+file: `site/lib/downloads.js`. Everything else, including how to publish a
+release the page can link to, is in **[site/README.md](site/README.md)**.
 
 ## Licence
 

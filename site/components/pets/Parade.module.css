@@ -1,0 +1,90 @@
+.parade {
+  position: relative;
+  height: 210px;
+  margin-top: -40px;
+  pointer-events: none;
+  /* Pets walk the full width of the window, not just the text column. */
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+
+/* The dashed line they walk along - the bottom of your screen, really. */
+.floor {
+  position: absolute;
+  inset: auto 0 12px 0;
+  height: 3px;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(63, 44, 23, 0.4) 0 14px,
+    transparent 14px 26px
+  );
+}
+
+.walker {
+  position: absolute;
+  bottom: calc(12px + var(--floor));
+  left: 0;
+  animation: stroll var(--seconds) linear var(--delay) infinite;
+}
+
+.back {
+  animation-name: strollBack;
+}
+
+/* A flyer never holds a straight line. */
+.air {
+  animation: bob 3.4s ease-in-out infinite alternate;
+}
+
+@keyframes stroll {
+  from {
+    translate: -160px;
+  }
+
+  to {
+    translate: calc(100vw + 160px);
+  }
+}
+
+@keyframes strollBack {
+  from {
+    translate: calc(100vw + 160px);
+  }
+
+  to {
+    translate: -160px;
+  }
+}
+
+@keyframes bob {
+  from {
+    translate: 0 14px;
+  }
+
+  to {
+    translate: 0 -22px;
+  }
+}
+
+@media (max-width: 640px) {
+  .parade {
+    height: 168px;
+  }
+}
+
+/*
+ * Asked for less movement: the pets stop where they are rather than sliding
+ * back to the left-hand edge and piling up there.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .walker {
+    left: var(--rest);
+    animation: none;
+  }
+
+  .air {
+    animation: none;
+  }
+}

@@ -1,0 +1,31 @@
+.stamp {
+  display: inline-block;
+  padding: 7px 14px;
+  border: 2px solid currentColor;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.35);
+  /* The perforated look: bites taken out all the way round. */
+  mask-image: radial-gradient(circle 4px at 0 0, transparent 99%, #000 100%);
+  mask-size: 12px 12px;
+  mask-repeat: repeat;
+  opacity: 0.92;
+}
+
+.text {
+  display: block;
+  font-size: 0.66rem;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.ink {
+  color: rgba(42, 33, 26, 0.62);
+}
+
+.orange {
+  color: var(--orange-deep);
+}
+
+.mint {
+  color: #3f8a63;
+}

@@ -1,0 +1,53 @@
+.note {
+  position: relative;
+  width: min(280px, 100%);
+  padding: 20px 20px 26px;
+  background: var(--sticky);
+  box-shadow: var(--shadow-sm), 0 14px 22px -20px rgba(63, 44, 23, 0.9);
+  transition: transform 0.3s var(--settle);
+}
+
+.note:hover {
+  transform: rotate(calc(var(--rest, 0deg) * 0.3)) translateY(-3px);
+}
+
+/* The corner where it is peeling off the page. */
+.note::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  border-width: 0 0 22px 22px;
+  border-style: solid;
+  border-color: transparent transparent rgba(255, 255, 255, 0.75) transparent;
+  filter: drop-shadow(-2px -2px 2px rgba(63, 44, 23, 0.16));
+}
+
+.text {
+  margin: 0;
+  font-family: var(--font-hand), cursive;
+  font-weight: 600;
+  font-size: 1.28rem;
+  line-height: 1.32;
+  color: #3a2c1e;
+}
+
+.lemon {
+  --sticky: linear-gradient(170deg, #fbe79a, #f6d46a);
+}
+
+.mint {
+  --sticky: linear-gradient(170deg, #b6e5cb, #8fcfae);
+}
+
+.sky {
+  --sticky: linear-gradient(170deg, #bcd9f5, #8fb8e8);
+}
+
+.coral {
+  --sticky: linear-gradient(170deg, #f7b6aa, #ef8e7e);
+}
+
+.lilac {
+  --sticky: linear-gradient(170deg, #d7cbee, #bda9e3);
+}

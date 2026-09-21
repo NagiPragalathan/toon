@@ -26,6 +26,9 @@ ready-made pack. From a terminal: `npm run prompt` and `npm run pack`.
 
 * **[How Toon works](architecture.md)** - the overlay-per-monitor design,
   click-through, the state machine, and how to add a behaviour.
+* **[The landing page](../site/README.md)** - the Next.js site in `site/`:
+  how it plays the real sprite sheets, where the download links come from,
+  and how to deploy it to Vercel.
 
 ## Quick map
 
@@ -39,3 +42,4 @@ ready-made pack. From a terminal: `npm run prompt` and `npm run pack`.
 | Make a pet that flies or climbs | [sprite-sheets.md](sprite-sheets.md) |
 | Fix a pack that will not load | [troubleshooting.md](troubleshooting.md) |
 | Add a new animation or behaviour | [architecture.md](architecture.md) |
+| Change the download links on the website | [../site/README.md](../site/README.md) |

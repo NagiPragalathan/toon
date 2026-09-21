@@ -1,0 +1,50 @@
+.strip {
+  position: relative;
+  width: 108vw;
+  margin-left: calc(50% - 54vw);
+  padding: 13px 0;
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.22) 0 6px,
+      rgba(255, 255, 255, 0) 6px 13px
+    ),
+    var(--tape);
+  box-shadow: 0 6px 14px -12px rgba(63, 44, 23, 0.9);
+  rotate: var(--angle);
+}
+
+.track {
+  display: flex;
+  width: max-content;
+  animation: roll var(--seconds) linear infinite;
+}
+
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+  padding-right: 18px;
+  font-size: 0.72rem;
+  color: rgba(42, 33, 26, 0.75);
+  white-space: nowrap;
+}
+
+.dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(42, 33, 26, 0.45);
+}
+
+@keyframes roll {
+  from {
+    translate: 0;
+  }
+
+  to {
+    /* Exactly half the track: the second copy lands where the first began. */
+    translate: -50%;
+  }
+}

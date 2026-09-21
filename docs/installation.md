@@ -30,6 +30,11 @@ TOON_PETS=dog,dog npm start     # start with two dogs, ignoring saved settings
 cross-built reliably (each platform needs its own binaries and signing tools),
 so run it once per platform. Output lands in `out/make/`.
 
+Once a build is uploaded to wherever the downloads are hosted, the landing
+page needs to know about it: the file names, sizes and which platforms are
+actually published live in `site/lib/downloads.js` - see
+**[site/README.md](../site/README.md)**.
+
 ### Windows
 
 ```bash

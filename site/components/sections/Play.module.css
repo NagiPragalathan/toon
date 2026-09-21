@@ -1,0 +1,218 @@
+.head {
+  max-width: 44ch;
+  margin-bottom: clamp(34px, 5vw, 56px);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 0.92fr 1.08fr;
+  gap: clamp(26px, 4vw, 52px);
+  align-items: start;
+}
+
+/* --- the list of things to try ------------------------------------------ */
+
+.left {
+  display: grid;
+  gap: 26px;
+  justify-items: start;
+}
+
+.moves {
+  width: 100%;
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ticket {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 4px 14px;
+  padding: 16px 18px 16px 30px;
+  background: var(--card);
+  border: 2px solid rgba(42, 33, 26, 0.9);
+  border-radius: 5px;
+  box-shadow: 3px 4px 0 rgba(42, 33, 26, 0.16);
+  transition: transform 0.25s var(--settle), box-shadow 0.25s ease;
+}
+
+.ticket:hover {
+  transform: translateX(5px) rotate(-0.5deg);
+  box-shadow: 6px 7px 0 rgba(42, 33, 26, 0.22);
+}
+
+/* The tear-off strip down the left-hand side. */
+.stub {
+  position: absolute;
+  inset: 6px auto 6px 14px;
+  width: 2px;
+  background: repeating-linear-gradient(
+    180deg,
+    rgba(42, 33, 26, 0.55) 0 5px,
+    transparent 5px 11px
+  );
+}
+
+.what {
+  font-weight: 900;
+  font-size: 1.02rem;
+}
+
+.then {
+  font-size: 1.22rem;
+  grid-column: 2;
+}
+
+/* --- the cursor tools --------------------------------------------------- */
+
+.side {
+  display: grid;
+  gap: 22px;
+}
+
+.tools,
+.fight {
+  position: relative;
+  padding: 24px 24px 26px;
+  background: var(--card);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  rotate: var(--rest);
+}
+
+.toolsNote {
+  margin: 4px 0 18px;
+  font-size: 1.2rem;
+}
+
+.toolRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: stretch;
+  gap: 14px;
+}
+
+.tool {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 14px 10px 12px;
+  text-align: center;
+  border: 2.5px dashed rgba(42, 33, 26, 0.35);
+  border-radius: 10px;
+  background: rgba(247, 240, 225, 0.7);
+  transition: background-color 0.2s ease, transform 0.25s var(--settle);
+}
+
+.tool strong {
+  font-size: 0.98rem;
+}
+
+.toolHint {
+  font-size: 1.05rem;
+}
+
+.tool[data-tool='slap'] {
+  cursor: url('/cursors/slap.png') 24 24, pointer;
+}
+
+.tool[data-tool='hammer'] {
+  cursor: url('/cursors/hammer.png') 14 12, pointer;
+}
+
+.tool:hover {
+  background: rgba(240, 160, 75, 0.22);
+  transform: translateY(-3px) rotate(-1deg);
+}
+
+.victim {
+  align-self: end;
+  justify-self: end;
+  margin-bottom: -6px;
+}
+
+/* Hovering a tool makes the whole row that tool, dog included. */
+.toolRow:has([data-tool='slap']:hover) {
+  cursor: url('/cursors/slap.png') 24 24, auto;
+}
+
+.toolRow:has([data-tool='hammer']:hover) {
+  cursor: url('/cursors/hammer.png') 14 12, auto;
+}
+
+.toolRow:hover .victim [data-pose='party'] {
+  display: block;
+}
+
+.toolRow:hover .victim [data-pose='rest'] {
+  display: none;
+}
+
+/* --- the fight ---------------------------------------------------------- */
+
+.fight {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  justify-content: center;
+  align-items: end;
+  gap: 10px;
+}
+
+.corner {
+  display: grid;
+  place-items: end;
+}
+
+.versus {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding-bottom: 18px;
+  color: var(--coral);
+  font-weight: 900;
+}
+
+.fightText {
+  grid-column: 1 / -1;
+  margin: 14px 0 0;
+  padding-top: 14px;
+  border-top: 2px dashed rgba(42, 33, 26, 0.2);
+  text-align: center;
+  color: var(--ink-soft);
+}
+
+.fightText strong {
+  color: var(--ink);
+}
+
+.note {
+  justify-self: start;
+  width: min(320px, 100%);
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .tools,
+  .fight {
+    rotate: 0deg;
+  }
+}
+
+@media (max-width: 480px) {
+  .toolRow {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .victim {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+}

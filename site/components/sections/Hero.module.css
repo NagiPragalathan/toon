@@ -1,0 +1,122 @@
+.hero {
+  position: relative;
+  padding-top: clamp(96px, 13vw, 150px);
+  padding-bottom: 8px;
+  overflow: hidden;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1.02fr 0.98fr;
+  gap: clamp(28px, 5vw, 70px);
+  align-items: center;
+}
+
+.copy {
+  position: relative;
+  z-index: 2;
+}
+
+.kicker {
+  display: inline-block;
+  margin-bottom: 22px;
+  padding: 6px 13px;
+  border: 2px dashed rgba(42, 33, 26, 0.35);
+  border-radius: 999px;
+  color: var(--ink-soft);
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.title {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 22px;
+}
+
+.said {
+  font-size: clamp(1.65rem, 3.6vw, 2.5rem);
+  font-weight: 700;
+  color: var(--orange-deep);
+  rotate: -1.4deg;
+  transform-origin: left center;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 28px;
+}
+
+.under {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 22px;
+  font-size: 1.16rem;
+}
+
+.pointer {
+  flex: none;
+  rotate: 18deg;
+  translate: 0 -6px;
+}
+
+/* --- the photo of a screen ---------------------------------------------- */
+
+.frame {
+  position: relative;
+  padding: 16px 16px 10px;
+  background: linear-gradient(180deg, #fffdf8, #fbf3e4);
+  border-radius: 4px;
+  box-shadow: var(--shadow-lg);
+}
+
+.tapeLeft {
+  top: -16px;
+  left: -34px;
+}
+
+.tapeRight {
+  top: -18px;
+  right: -32px;
+}
+
+.caption {
+  margin: 12px 4px 4px;
+  font-size: 1.2rem;
+  text-align: left;
+}
+
+.note {
+  position: absolute;
+  right: -40px;
+  bottom: -88px;
+  width: 232px;
+  z-index: 4;
+}
+
+@media (max-width: 900px) {
+  .grid {
+    grid-template-columns: 1fr;
+    gap: 46px;
+  }
+
+  .note {
+    position: static;
+    width: min(260px, 100%);
+    margin: 18px auto 0;
+  }
+
+  .caption {
+    text-align: left;
+  }
+}
+
+@media (max-width: 560px) {
+  .tapeLeft,
+  .tapeRight {
+    display: none;
+  }
+}

@@ -1,0 +1,229 @@
+/* A sheet of graph paper stuck over the page - torn along both edges. */
+.band {
+  position: relative;
+  padding-block: clamp(84px, 11vw, 148px);
+  background-color: #efe4cd;
+  background-image:
+    linear-gradient(rgba(101, 145, 190, 0.18) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(101, 145, 190, 0.18) 1px, transparent 1px);
+  background-size: 26px 26px, 26px 26px;
+  box-shadow: inset 0 14px 26px -26px rgba(63, 44, 23, 0.8);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(30px, 5vw, 64px);
+  align-items: center;
+}
+
+.copy {
+  position: relative;
+  z-index: 2;
+}
+
+.list {
+  display: grid;
+  gap: 10px;
+  margin: 26px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 12px;
+  font-size: 1.24rem;
+}
+
+/* A tick in orange pencil. */
+.tick {
+  width: 9px;
+  height: 17px;
+  margin: 3px 5px 0 2px;
+  border-right: 3px solid var(--orange-deep);
+  border-bottom: 3px solid var(--orange-deep);
+  rotate: 43deg;
+  border-radius: 0 0 2px 0;
+}
+
+.after {
+  max-width: 48ch;
+  color: var(--ink-soft);
+}
+
+.note {
+  width: min(330px, 100%);
+}
+
+/* --- the panel it all happens in ---------------------------------------- */
+
+.stage {
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+}
+
+.panel {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 400 / 260;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  background:
+    radial-gradient(90% 70% at 30% 10%, rgba(255, 255, 255, 0.8), transparent 65%),
+    linear-gradient(165deg, #f7efdd, #e6d7bb);
+  box-shadow: var(--shadow-lg);
+  rotate: var(--rest);
+  overflow: hidden;
+}
+
+.label {
+  position: absolute;
+  left: 14px;
+  bottom: 10px;
+  color: rgba(42, 33, 26, 0.35);
+  font-size: 0.6rem;
+}
+
+.arc {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.crawler {
+  position: absolute;
+  animation: crawl 24s linear infinite;
+}
+
+/* The one hanging off the web, swaying at the bottom of its arc. */
+.swinger {
+  position: absolute;
+  left: 38%;
+  top: 74%;
+  transform-origin: 60% -180%;
+  animation: swing 4.4s ease-in-out infinite alternate;
+}
+
+.stamps {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* Floor, up the right-hand wall, across the ceiling, down the left. */
+@keyframes crawl {
+  0% {
+    left: 4%;
+    top: 82%;
+    rotate: 0deg;
+  }
+
+  22% {
+    left: 84%;
+    top: 82%;
+    rotate: 0deg;
+  }
+
+  25% {
+    left: 86%;
+    top: 74%;
+    rotate: -90deg;
+  }
+
+  47% {
+    left: 86%;
+    top: 6%;
+    rotate: -90deg;
+  }
+
+  50% {
+    left: 80%;
+    top: 3%;
+    rotate: 180deg;
+  }
+
+  72% {
+    left: 6%;
+    top: 3%;
+    rotate: 180deg;
+  }
+
+  75% {
+    left: 3%;
+    top: 10%;
+    rotate: 90deg;
+  }
+
+  97% {
+    left: 3%;
+    top: 82%;
+    rotate: 90deg;
+  }
+
+  100% {
+    left: 4%;
+    top: 82%;
+    rotate: 0deg;
+  }
+}
+
+@keyframes swing {
+  from {
+    rotate: -13deg;
+  }
+
+  to {
+    rotate: 13deg;
+  }
+}
+
+/* --- the one that comes down the page with you --------------------------- */
+
+.rail {
+  position: absolute;
+  top: 0;
+  right: clamp(10px, 3vw, 46px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.railSilk {
+  width: 2px;
+  /* --p is written by ScrollFX: how far through this section you are. */
+  height: calc(var(--p, 0) * (100% - 70px));
+  background: linear-gradient(180deg, rgba(42, 33, 26, 0.15), rgba(42, 33, 26, 0.6));
+}
+
+.railSpider {
+  animation: dangle 3.6s ease-in-out infinite alternate;
+}
+
+@keyframes dangle {
+  from {
+    rotate: -9deg;
+  }
+
+  to {
+    rotate: 9deg;
+  }
+}
+
+@media (max-width: 900px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .rail {
+    display: none;
+  }
+}

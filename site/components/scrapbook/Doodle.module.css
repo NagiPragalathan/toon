@@ -1,0 +1,6 @@
+.doodle {
+  display: block;
+  height: auto;
+  overflow: visible;
+  pointer-events: none;
+}
