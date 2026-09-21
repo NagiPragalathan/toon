@@ -332,6 +332,9 @@ export const STATES = {
   patrol: {
     animation: 'walk',
     enter(pet, machine) {
+      // Whatever it was hanging from, it is walking now: no web.
+      cutSilk(pet);
+
       // Often the whole way round; otherwise a couple of corners and a rest.
       machine.corners = chance(0.45) ? 4 : randomInt(2, 3);
       machine.turned = 0;
@@ -478,6 +481,11 @@ export const STATES = {
 
       return null;
     },
+    // Interrupted mid-arc - grabbed, or sent somewhere else - the web goes
+    // with the swing rather than being left hanging across the screen.
+    exit(pet) {
+      cutSilk(pet);
+    },
   },
 
   /**
@@ -532,6 +540,10 @@ export const STATES = {
       stickToSurface(pet, pet.world);
       cutSilk(pet);
       return chance(0.5) ? 'patrol' : restState(pet);
+    },
+    // Cut short half-way down: reel the thread in rather than leave it out.
+    exit(pet) {
+      cutSilk(pet);
     },
   },
 
